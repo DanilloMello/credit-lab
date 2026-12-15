@@ -6,7 +6,7 @@ Go for the edge services (`app/api`, `app/bff`, `app/integration`, `app/projecti
 ## Language
 
 - **Everything in the repository is in English:** code, identifiers, comments, tests, commit messages, PRs, slices and docs.
-- **ADRs are bilingual.** English is canonical in `docs/adr/`; the Portuguese copy lives in `docs/adr/pt-br/` with the same file name. Change both in the same commit.
+- **ADRs are bilingual.** English is canonical in `docs/adr/`; the Portuguese copy lives in `docs/adr/pt-br/` with the same number. Change both in the same commit.
 - **README is bilingual.** `README.md` (English) and `README.pt-BR.md` (Portuguese) stay in sync.
 - Talk to Danillo in Portuguese in the conversation.
 - Domain vocabulary: fund, program, product, modality (the catalogue levels), contract, installment, flow, step, enabler, eligibility, funding request, disbursement, servicing, delinquency, payoff. Events are past tense in English (`FlowStarted`, `InstallmentPaid`).
