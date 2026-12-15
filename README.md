@@ -1,6 +1,6 @@
 <div align="center">
 
-# Event Arch
+# Credit Lab
 
 **Um playground para pôr à prova uma arquitetura orientada a eventos:** Event Sourcing, CQRS, Outbox por CDC e fluxos de processamento que mudam por configuração, sem código novo.
 
@@ -36,7 +36,7 @@
 
 ## O que é
 
-Event Arch é um **sistema de contratos hierárquicos** construído para estudo e portfólio. O domínio é inventado, mas foi pensado para ter os problemas que aparecem em sistemas reais de processamento em lote:
+Credit Lab é um **sistema de contratos hierárquicos** construído para estudo e portfólio. O domínio é inventado, mas foi pensado para ter os problemas que aparecem em sistemas reais de processamento em lote:
 
 - Um **catálogo em árvore** (fundo → programa → produto → modalidade) em que cada ramo pode ter um **processamento diferente**: mais etapas, menos etapas, integrações próprias.
 - **Contratos** que entram por **carga de arquivo** num bucket, em volume, e percorrem um fluxo de etapas que chamam sistemas externos.
