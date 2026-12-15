@@ -4,6 +4,7 @@
     "allow": [
       "Bash(scripts/check.sh:*)",
       "Bash(scripts/slice.sh:*)",
+      "Bash(scripts/backlog.sh:*)",
       "Bash(go test:*)",
       "Bash(go build:*)",
       "Bash(go vet:*)",

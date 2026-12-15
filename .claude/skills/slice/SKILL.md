@@ -9,7 +9,7 @@ A slice delivers one end-to-end behaviour, small enough for one session. The sli
 
 ## No active slice: plan
 
-1. `scripts/slice.sh list` to see what exists. Do not open finished slices.
+1. `scripts/backlog.sh next` for the next items of the plan, and `scripts/slice.sh list` to see existing slices. Do not open finished slices.
 2. `scripts/slice.sh new <short-name>` and fill in the new file:
    - Goal in 2 sentences at most, with an observable behaviour (an endpoint answers, a job writes events, the dashboard shows progress).
    - 5 context items at most: ADRs and files, with the part that matters. Find them with `grep -rn`, not by reading whole folders.
@@ -27,3 +27,4 @@ A slice delivers one end-to-end behaviour, small enough for one session. The sli
 6. Run the `code-reviewer` subagent with the diff (`git diff master...HEAD -- . ':!docs'`) and the slice path. If the slice had a manual part, also run `domain-reviewer` with the changed manual files. Fix what is yours; pass the rest to Danillo.
 7. Run the `explain` skill on the agent part.
 8. Update `Status` (`in progress`, `done`) and `Handoff` in the slice file.
+9. Tick the items of `docs/backlog.md` the slice covered.

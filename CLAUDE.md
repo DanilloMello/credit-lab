@@ -13,6 +13,7 @@ Go for the edge services (`app/api`, `app/bff`, `app/integration`, `app/projecti
 
 ## How we work
 
+- **The plan is `docs/backlog.md`**, one section per phase. `scripts/backlog.sh next` shows what comes next; the `backlog` skill ticks items off.
 - **One vertical slice per session.** The active slice is a file in `docs/slices/`. Read it first: it states the goal, what is manual and what is yours, and when it is done. No slice yet: use the `slice` skill to draft one.
 - **Lean context.** Read only what the slice lists. Do not read ADRs, docs or whole modules "to understand"; `grep` and open excerpts. Never read `docs/fase-0.md`, `docs/arquitetura.html`, `docs/assets/`, build output, `.terraform/` or kubeconfig files.
 - **Check with the script, not ad hoc commands.** `scripts/check.sh` (Go), `scripts/check.sh kt` (Kotlin), `scripts/check.sh all`. It prints failures only.
