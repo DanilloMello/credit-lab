@@ -1,0 +1,4 @@
+# Pastas escritas à mão pelo Danillo. Uma por linha, padrão de shell relativo à raiz.
+# O * casa qualquer coisa, inclusive barras. Apague uma linha para liberar a pasta.
+app/internal/catalogue/*
+*/dominio/*
