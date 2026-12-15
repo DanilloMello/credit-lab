@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Verificação enxuta: só imprime o que falhou.
+# Lean check: prints only what failed.
 #   scripts/check.sh        Go (vet + test)
 #   scripts/check.sh kt     Kotlin (gradle test)
-#   scripts/check.sh all    os dois
+#   scripts/check.sh all    both
 set -uo pipefail
 cd "$(dirname "$0")/.."
-alvo="${1:-go}"
+target="${1:-go}"
 status=0
 
 go_check() {
@@ -25,10 +25,10 @@ kt_check() {
   echo "kt: ok"
 }
 
-case "$alvo" in
+case "$target" in
   go) go_check ;;
   kt) kt_check ;;
   all) go_check; kt_check ;;
-  *) echo "uso: $0 [go|kt|all]" >&2; exit 2 ;;
+  *) echo "usage: $0 [go|kt|all]" >&2; exit 2 ;;
 esac
 exit $status

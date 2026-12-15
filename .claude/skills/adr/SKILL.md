@@ -1,31 +1,32 @@
 ---
 name: adr
-description: Rascunha um ADR novo em docs/adr/ no formato do projeto. Use quando uma decisão de arquitetura mudar ou quando algo contrariar um ADR existente.
+description: Drafts a new ADR in English and Portuguese in the project's format. Use when an architecture decision changes or when something would break an existing ADR.
 ---
 
 # ADR
 
-1. Próximo número: `ls docs/adr | tail -n 1`.
-2. Arquivo `docs/adr/NNN-titulo-curto.md` com exatamente estas seções:
+1. Next number: `ls docs/adr | grep -E '^[0-9]' | tail -n 1`.
+2. Write the English file `docs/adr/NNN-short-title.md` with exactly these sections:
 
 ```markdown
-# ADR NNN · Título
+# ADR NNN · Title
 
-**Status:** proposto
+**Status:** proposed
 
-## Contexto
-O problema, em 2 a 4 frases, com o que força a decisão.
+## Context
+The problem in 2 to 4 sentences, and what forces the decision.
 
-## Decisão
-- Bullets curtos, com os termos em negrito.
+## Decision
+- Short bullets, key terms in bold.
 
-## Consequências
-- O que fica mais fácil e o que fica mais caro. Sempre um custo.
+## Consequences
+- What gets easier and what gets more expensive. Always name a cost.
 
-## Alternativas consideradas
-- **Alternativa:** por que foi descartada.
+## Alternatives considered
+- **Alternative:** why it was rejected.
 ```
 
-3. A decisão é do Danillo. Rascunhe as alternativas com prós e contras honestos e deixe o status em `proposto`.
-4. Se substituir um ADR antigo, adicione no antigo: `**Status:** substituído pelo ADR NNN`.
-5. Adicione a linha na tabela de ADRs do README.
+3. Write the Portuguese copy at `docs/adr/pt-br/NNN-short-title.md` (same file name), with the sections `Contexto`, `Decisão`, `Consequências`, `Alternativas consideradas` and `**Status:** proposto`.
+4. The decision is Danillo's. Draft the alternatives with honest pros and cons and leave the status as proposed.
+5. If it replaces an older ADR, add to the old one (both languages): `**Status:** superseded by ADR NNN`.
+6. Add the row to the ADR table in `README.md` and `README.pt-BR.md`.

@@ -1,6 +1,6 @@
-# Motor (Kotlin, Spring Batch)
+# Engine (Kotlin, Spring Batch)
 
-- Build: `scripts/check.sh kt` na raiz (usa `./gradlew test -q`). Não rode `bootRun` sem a fatia pedir.
-- Versões só em `gradle/libs.versions.toml`. Toolchain Java 25.
-- O núcleo de crédito fica num pacote `dominio`, sem import de Spring, banco ou relógio. Ele é manual.
-- Spring Batch: job e steps em `@Configuration`; leitura do bucket em chunks; nada de carregar arquivo inteiro.
+- Build: `scripts/check.sh kt` from the root (runs `./gradlew test -q`). Do not run `bootRun` unless the slice asks for it.
+- Versions only in `gradle/libs.versions.toml`. Java 25 toolchain.
+- The credit core lives in a `domain` package with no Spring, database or clock imports. It is manual.
+- Spring Batch: jobs and steps in `@Configuration`; read bucket files in chunks; never load a whole file in memory.

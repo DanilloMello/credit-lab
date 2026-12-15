@@ -1,5 +1,5 @@
-# Infra local
+# Local infra
 
-- `infra/scripts/up.sh` e `down.sh` sobem e derrubam tudo. Módulos Terraform em camadas: `00-cluster`, `10-platform`, `20-aws`, `30-apps`.
-- Nunca versione kubeconfig, `*.tfstate` ou `.terraform/`.
-- Ao mudar infra, rode só o módulo afetado (`terraform -chdir=infra/terraform/<módulo> plan`) e mostre o resumo do plano, não a saída inteira.
+- `infra/scripts/up.sh` and `down.sh` bring everything up and down. Layered Terraform modules: `00-cluster`, `10-platform`, `20-aws`, `30-apps`.
+- Never commit kubeconfig, `*.tfstate` or `.terraform/`.
+- When changing infra, plan only the affected module (`terraform -chdir=infra/terraform/<module> plan`) and show the plan summary, not the whole output.
