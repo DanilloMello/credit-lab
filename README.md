@@ -330,19 +330,19 @@ aws $ep sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wai
 
 ## Roadmap
 
-From the simplest to the heaviest, one slice at a time. From phase 3 on, each phase also adds Kubernetes features, so the cluster grows with the system.
+From the simplest to the heaviest, one slice at a time. A credit slice runs end to end before Kafka and Debezium come in. The step-by-step plan, with each task tagged as hand-written, agent-written, doc, ADR or LinkedIn post, is in [`docs/backlog.md`](docs/backlog.md).
 
 | Phase | Status | What goes in | What it proves |
 |---|:---:|---|---|
-| **0 · Structure** | 🟡 wrapping up | Go modules, Spring Batch in Kotlin, Dockerfiles, kind, AWS Emulator, Terraform, `up`/`down` | Reproducible local infra; S3 → SQS on the emulator |
+| **0 · Structure and hygiene** | 🟡 wrapping up | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
-| **2 · Catalogue domain** | 🟡 started | Nodes, levels, flows and resolution of the effective configuration, with table-driven tests | Inheritance computes exactly what the test catalogue expects |
-| **3 · Event Store and commands** | ⬜ | Events table, optimistic concurrency, catalogue commands and seed. **K8s:** StatefulSet with PVC, ConfigMap and Secret, liveness and startup probes, seed as a Job | Event Sourcing; version conflicts as an expected error |
-| **4 · Publishing and reading** | ⬜ | Debezium, Kafka, Projection and MongoDB. **K8s:** Strimzi through Helm (operator and CRDs), requests and limits | Outbox via CDC with no dual write; eventual CQRS |
-| **5 · Contract processing** | ⬜ | Spring Batch jobs, contract states, enablers driven by `return_code`. **K8s:** JVM within the container limit, graceful shutdown | Dynamic flows pinned on the contract |
-| **6 · Input and load** | ⬜ | Integration with Avro and Schema Registry, bucket, chunked reading, file generator. **K8s:** metrics-server, HPA, rollout and rollback | Claim check; idempotency under at-least-once delivery |
-| **7 · Real time and front end** | ⬜ | Redis Stream, SSE, BFF authentication, scenario setup and dashboard. **K8s:** Gateway API instead of NodePorts, NetworkPolicy | Streaming all the way to the client |
-| **8 · Observability and RAG** | ⬜ | Metrics, traces across services and a RAG layer over the system. **K8s:** kube-prometheus-stack, ServiceMonitor, minimal RBAC | Operate and explain the system |
+| **2 · Domain map and catalogue** | 🟡 started | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
+| **3 · Credit core** | ⬜ | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
+| **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
+| **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
+| **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
+| **7 · Policy replay** | ⬜ | Reprocess past contracts with a new eligibility policy and compare (champion/challenger) | Why Event Sourcing fits credit auditing |
+| **8 · Observability** | ⬜ | Batch metrics and a trace from file to event | Operate and explain the system |
 
 ---
 
@@ -425,6 +425,7 @@ credit-lab/
 │   └── scripts/        up.sh and down.sh
 ├── docs/
 │   ├── adr/                  architecture decisions (EN, with pt-br/)
+│   ├── backlog.md            the step-by-step plan, phase by phase
 │   ├── slices/               vertical slices: one per work session
 │   ├── arquitetura.html      interactive architecture view (PT)
 │   ├── fase-0.md             step-by-step guide for phase 0 (PT)
@@ -432,7 +433,7 @@ credit-lab/
 │   ├── enablers-simulados.md steps, return_code, states and texts (PT)
 │   ├── backlog-futuro.md     what was left for later and when to pick it up (PT)
 │   └── assets/               this README's animations
-├── scripts/            check.sh and slice.sh
+├── scripts/            check.sh, slice.sh and backlog.sh
 ├── .claude/            agent harness: hooks, skills, reviewers
 ├── CLAUDE.md           rules for the coding agent
 └── go.mod
