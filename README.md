@@ -434,7 +434,7 @@ event-arch/
 
 - **Uma fatia por vez.** Cada fase termina com algo rodando e um checklist fechado antes da próxima começar.
 - **Documentar antes de codar.** O domínio foi modelado (catálogo de teste, enablers, ADRs) antes da primeira regra de negócio.
-- **O código é escrito à mão, para aprender.** A documentação, os diagramas e as revisões de código têm apoio de IA (Claude).
+- **À mão o que se defende no quadro, com agente o resto.** O núcleo de domínio (pastas listadas em [`.claude/manual-paths`](.claude/manual-paths)) é escrito à mão, com os testes antes. Infra, ligação entre serviços, handlers e telas são escritos com o Claude Code e revisados. Os commits do agente levam `Co-Authored-By`. A harness está em [`CLAUDE.md`](CLAUDE.md) e [`.claude/`](.claude).
 - **Go idiomático primeiro.** Biblioteca padrão antes de dependência externa; Clean Architecture e DDD só onde não contrariam o Go. Domínio em português, código técnico em inglês.
 - **Problemas viram documentação.** Cada erro real da fase entra no guia, com sintoma, causa e conserto.
 
