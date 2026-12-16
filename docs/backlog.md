@@ -1,0 +1,125 @@
+# Backlog
+
+The step-by-step plan for Credit Lab, one phase at a time. Tick items as they are done; the `backlog` skill shows the next item and keeps this file up to date.
+
+**Tags:** `manual` = Danillo writes it by hand (tests first) · `agent` = Claude Code writes it, Danillo reviews and can explain it · `doc` = documentation · `adr` = decision record (English + `pt-br/`) · `post` = LinkedIn post (published in Portuguese; milestone posts also in English).
+
+**Rule of thumb:** if an interviewer could ask you to explain it on a whiteboard, it is `manual`. Ideas parked for later are in [`backlog-futuro.md`](backlog-futuro.md).
+
+---
+
+## Phase 0 · Structure and hygiene
+
+Goal: a clean, honest public repository before any post drives people to it.
+
+- [x] `agent` Go services, Kotlin engine, Dockerfiles, kind, AWS Emulator, Terraform, `up.sh` / `down.sh`
+- [x] `agent` Agent harness: `CLAUDE.md`, hooks, skills, reviewers, slices
+- [x] `agent` Minimal CI (`go test`, `gradle test`)
+- [x] `doc` README in English and Portuguese; ADRs 001–006 in both languages
+- [ ] `agent` Untrack the kubeconfig (`infra/terraform/00-cluster/event-arch-config`) and `app/batch/target/`
+- [ ] `manual` Recreate the kind cluster so the old key is worthless (`down.sh` then `up.sh`)
+- [ ] `agent` Add secret scanning (gitleaks) to CI
+- [ ] `agent` Rename what still says event-arch: `go.mod` module path, Kotlin package `eventarch`, kind cluster and bucket names, GitHub repo description
+- [ ] `manual` Update the Credit Lab entry in the CV to what exists today ("in progress: …")
+- [ ] `post` Credit inside #1: a contract's lifecycle, from eligibility to settlement (drafted; can go out now, no repo link)
+- [ ] `post` Building a credit engine in public, and what I write by hand vs with an agent (drafted; after the hygiene items)
+
+## Phase 1 · Documentation
+
+- [x] `doc` Test catalogue with 30 nodes, simulated enablers, future backlog
+- [x] `adr` ADRs 001 to 006
+
+## Phase 2 · Domain map and catalogue
+
+Goal: the project speaks the language of credit, and catalogue inheritance passes the 30-node test catalogue.
+
+- [ ] `adr` ADR 007 · Credit domain map: fund/program → funding source and credit program; `request` → funding request; `pay` → disbursement; `recover` → servicing (installments, delinquency, payoff, settlement); add eligibility
+- [ ] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, Avro contract, inheritance in both)
+- [ ] `manual` Rename the catalogue package to English identifiers (`Fund`, `Program`, `ErrInvalidCode`…) and fix the typos in the error messages
+- [ ] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
+- [ ] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests
+- [ ] `manual` Make the Go tests read the fixture and pass for all 30 nodes
+- [ ] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
+- [ ] `post` go.mod: one module or several (drafted; only after the README stops mentioning `go.work`)
+- [ ] `post` Inherited configuration: a new product with no new code (ADR 002, with the existing animation)
+- [ ] `post` Credit inside #2: why credit rules are parameterized by hierarchy
+
+## Phase 3 · Credit core (Kotlin, no infrastructure)
+
+Goal: the credit rules exist as pure functions with tests, before any database.
+
+- [ ] `agent` Create the `domain` module/package in `app/batch` with no Spring dependency, and wire it into CI
+- [ ] `manual` Money type and rounding rules (no floating point)
+- [ ] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
+- [ ] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)
+- [ ] `manual` Versioned eligibility policy, inherited through the hierarchy, with rejection reasons
+- [ ] `manual` Contract state as a fold of events; sealed classes for results
+- [ ] `agent` Run `domain-reviewer` on the module and record the answers in the slice
+- [ ] `post` Price vs SAC in a few lines of Kotlin: credit as a pure function
+- [ ] `post` Credit inside #3: late fee, default interest and delinquency buckets, what changes on day 31
+
+## Phase 4 · Event Store and first vertical slice
+
+Goal: a contract goes from API to engine to Event Store end to end. The project becomes a showcase here.
+
+- [ ] `agent` Postgres on kind: StatefulSet with PVC, ConfigMap and Secret, probes, seed as a Job
+- [ ] `agent` Events table and migrations (ADR 006)
+- [ ] `manual` Append with expected version (optimistic concurrency) and stream read
+- [ ] `agent` Catalogue commands in the API and the seed from the test catalogue
+- [ ] `agent` API → engine over REST for this phase (short ADR: Kafka comes in phase 6)
+- [ ] `agent` Engine selects by eligibility, requests funding, disburses and creates the schedule, writing the events
+- [ ] `manual` Concurrency scenario: two writers on the same contract, the loser rereads and retries
+- [ ] `agent` k6 load test that counts version conflicts and proves no double effect
+- [ ] `doc` README: phase status, how to run the slice
+- [ ] `post` Milestone: the first end-to-end slice — "a contract's state is the sum of its events" (PT + EN)
+- [ ] `post` Two processes, the same installment, at the same time: optimistic concurrency in practice
+
+## Phase 5 · Batch load, quarantine and live dashboard
+
+Goal: a 1–2 GB payment return file is processed in chunks, bad lines are quarantined, and progress shows live over SSE.
+
+- [ ] `agent` Return file generator (CNAB-like layout, 1–2 GB, configurable share of invalid lines)
+- [ ] `agent` Spring Batch job: read from the bucket in chunks, partitioned, restartable
+- [ ] `manual` Line validation rules and the quarantine decision (reason per line)
+- [ ] `manual` Payment posting: settle paid installments, mark overdue ones (idempotent by contract + installment)
+- [ ] `agent` Quarantine store, report for the sender and reprocessing after correction
+- [ ] `agent` Progress: engine → Redis Stream → BFF → SSE (`Last-Event-ID`, heartbeat)
+- [ ] `agent` Single-page dashboard served by the BFF (rows read/written/quarantined, rows per second, latest events)
+- [ ] `agent` K8s: JVM within the container limit, graceful shutdown
+- [ ] `manual` Kill the engine pod mid-load and measure the resume (time, rows reprocessed)
+- [ ] `doc` Record the numbers: rows per second, memory, resume time
+- [ ] `post` Milestone with video: 2 GB of payment returns, live progress over SSE, real numbers (PT + EN)
+- [ ] `post` 2 million lines, 10 thousand invalid: quarantine instead of rejecting the file
+- [ ] `post` I killed the pod halfway: how Spring Batch resumes without processing twice
+- [ ] `post` Credit inside #4: the return file, the daily routine every bank runs
+
+## Phase 6 · Publishing and reading (CDC)
+
+Goal: events reach Kafka with no dual write, and the read model follows.
+
+- [ ] `agent` Postgres with `wal_level=logical`, Debezium on Kafka Connect, Strimzi through Helm (spike SP-03)
+- [ ] `agent` Schema Registry and Avro between Integration and engine (spike SP-04)
+- [ ] `agent` Replace the phase 4 REST call with messages
+- [ ] `manual` Idempotent consumer rule in the Projection (`stream_id` + `version`)
+- [ ] `agent` Projection → MongoDB read model
+- [ ] `post` Outbox via CDC: publishing events with no dual write and no polling
+
+## Phase 7 · Policy replay (champion/challenger)
+
+Goal: change the eligibility policy and see its effect on past contracts, with no side effects.
+
+- [ ] `manual` Replay: read events, apply eligibility v2 with pure functions, compare with v1
+- [ ] `agent` Comparison report and dashboard table (who enters, who leaves, by reason)
+- [ ] `post` Milestone: I changed the policy and reprocessed the past (PT + EN)
+- [ ] `post` Why credit auditing calls for Event Sourcing (series wrap-up, PT + EN)
+
+## Phase 8 · Observability
+
+- [ ] `agent` Batch metrics and one trace from file to event
+- [ ] `doc` Final README pass and the CV entry rewritten with real results
+
+---
+
+## Later
+
+Kept out of the main path on purpose: IOF and CET, bureau score and credit limit, micro-frontends, RAG, EKS, the Step Functions version, Gateway API, NetworkPolicy, HPA. Details and triggers in [`backlog-futuro.md`](backlog-futuro.md).

@@ -2,300 +2,303 @@
 
 # Credit Lab
 
-**Um playground para pôr à prova uma arquitetura orientada a eventos:** Event Sourcing, CQRS, Outbox por CDC e fluxos de processamento que mudam por configuração, sem código novo.
+**A playground to put an event-driven architecture to the test:** Event Sourcing, CQRS, Outbox via CDC and processing flows that change through configuration, with no new code.
 
-![Status](https://img.shields.io/badge/status-fase%200%20finalizando-f59e0b)
+**English** · [Português](README.pt-BR.md)
+
+![Status](https://img.shields.io/badge/status-phase%200%20wrapping%20up-f59e0b)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Batch](https://img.shields.io/badge/Spring%20Batch-Boot%204.2-6DB33F?logo=spring&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)
-![Terraform](https://img.shields.io/badge/Terraform-4%20módulos-844FBA?logo=terraform&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-4%20modules-844FBA?logo=terraform&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS%20Emulator-S3%20%2B%20SQS-FF9900?logo=amazonwebservices&logoColor=white)
 
 </div>
 
 ---
 
-## Sumário
+## Contents
 
-- [O que é](#o-que-é)
-- [O que se quer provar](#o-que-se-quer-provar)
-- [A arquitetura em movimento](#a-arquitetura-em-movimento)
-- [Componentes](#componentes)
-- [Os três fluxos](#os-três-fluxos)
-- [O domínio](#o-domínio)
-- [Onde o projeto está: fase 0](#onde-o-projeto-está-fase-0)
-- [Como rodar](#como-rodar)
-- [Roteiro](#roteiro)
-- [Evolução arquitetural (backlog)](#evolução-arquitetural-backlog)
-- [Decisões registradas (ADRs)](#decisões-registradas-adrs)
-- [Estrutura do repositório](#estrutura-do-repositório)
-- [Como o projeto é conduzido](#como-o-projeto-é-conduzido)
-
----
-
-## O que é
-
-Credit Lab é um **sistema de contratos hierárquicos** construído para estudo e portfólio. O domínio é inventado, mas foi pensado para ter os problemas que aparecem em sistemas reais de processamento em lote:
-
-- Um **catálogo em árvore** (fundo → programa → produto → modalidade) em que cada ramo pode ter um **processamento diferente**: mais etapas, menos etapas, integrações próprias.
-- **Contratos** que entram por **carga de arquivo** num bucket, em volume, e percorrem um fluxo de etapas que chamam sistemas externos.
-- Uma tela que acompanha tudo **em tempo real**.
-
-Os sistemas externos (os *enablers*) são **simulados**: esperam um tempo e respondem sucesso ou falha conforme um código (`cd_retorno`) que o próprio usuário escolhe. Assim dá para montar qualquer cenário, inclusive os de falha, e observar como a arquitetura se comporta.
-
-> **Não há dinheiro, juros nem regras de negócio reais.** O foco é a arquitetura: como os dados fluem, quem é dono de quê, o que acontece quando algo falha ou chega duas vezes.
+- [What it is](#what-it-is)
+- [What it sets out to prove](#what-it-sets-out-to-prove)
+- [The architecture in motion](#the-architecture-in-motion)
+- [Components](#components)
+- [The three flows](#the-three-flows)
+- [The domain](#the-domain)
+- [Where the project stands: phase 0](#where-the-project-stands-phase-0)
+- [How to run](#how-to-run)
+- [Roadmap](#roadmap)
+- [Architecture evolution (backlog)](#architecture-evolution-backlog)
+- [Recorded decisions (ADRs)](#recorded-decisions-adrs)
+- [Repository layout](#repository-layout)
+- [How the project is run](#how-the-project-is-run)
 
 ---
 
-## O que se quer provar
+## What it is
 
-O projeto existe para testar, com código rodando, as hipóteses abaixo. Cada uma tem uma decisão registrada em ADR e um ponto do roteiro em que ela será validada.
+Credit Lab is a **hierarchical contract system** built for study and as a portfolio piece. The domain is made up, but it was designed to have the problems that show up in real batch processing systems:
 
-| Hipótese | Como o projeto a põe à prova |
+- A **catalogue tree** (fund → program → product → modality) where each branch can have **different processing**: more steps, fewer steps, integrations of its own.
+- **Contracts** that arrive through **file loads** into a bucket, in volume, and go through a flow of steps that call external systems.
+- A screen that follows everything **in real time**.
+
+The external systems (the *enablers*) are **simulated**: they wait a while and answer success or failure according to a code (`return_code`) the user picks. That makes it possible to set up any scenario, failures included, and watch how the architecture behaves.
+
+> **There is no money, interest or real business rule yet.** The focus is the architecture: how data flows, who owns what, what happens when something fails or arrives twice.
+
+---
+
+## What it sets out to prove
+
+The project exists to test these hypotheses with running code. Each one has a decision recorded in an ADR and a point in the roadmap where it gets validated.
+
+| Hypothesis | How the project puts it to the test |
 |---|---|
-| **O Event Store pode ser a única fonte da verdade** | Tudo o que decide algo é lido do PostgreSQL. O MongoDB é derivado, e o Kafka é só transporte. |
-| **Dá para publicar eventos sem escrita dupla e sem polling** | A própria tabela de eventos é o outbox; o Debezium lê o log de transações (CDC) e publica no Kafka. |
-| **Um fluxo novo não precisa de código novo** | Fluxos são dados versionados, herdados pela hierarquia. Um ramo muda de processamento só com cadastro. |
-| **Um contrato nunca muda de fluxo no meio** | O fluxo é resolvido e fixado no evento `FluxoIniciado`, com a posição do catálogo usada. |
-| **Arquivos grandes não passam pelo broker** | *Claim check*: pelo Kafka só viaja o link; o Spring Batch lê o arquivo do bucket em blocos. |
-| **Entrega "pelo menos uma vez" é segura** | Consumidores idempotentes (`stream_id` + `version`; `bucket` + `chave` + `etag` na carga). |
-| **Go e Kotlin conversam por um contrato explícito** | Mensagens em Avro com Schema Registry entre a Integração (Go) e o motor (Kotlin). |
-| **A infraestrutura sobe do zero com um comando** | Kubernetes local (kind), AWS Emulator e Terraform em módulos, orquestrados por `up.sh`. |
+| **The Event Store can be the single source of truth** | Everything that decides something is read from PostgreSQL. MongoDB is derived, and Kafka is only transport. |
+| **Events can be published with no dual write and no polling** | The events table itself is the outbox; Debezium reads the transaction log (CDC) and publishes to Kafka. |
+| **A new flow needs no new code** | Flows are versioned data, inherited through the hierarchy. A branch changes its processing with registration alone. |
+| **A contract never switches flow halfway** | The flow is resolved and pinned in the `FlowStarted` event, together with the catalogue position used. |
+| **Large files do not go through the broker** | *Claim check*: only the link travels through Kafka; Spring Batch reads the file from the bucket in chunks. |
+| **At-least-once delivery is safe** | Idempotent consumers (`stream_id` + `version`; `bucket` + `key` + `etag` for loads). |
+| **Go and Kotlin talk through an explicit contract** | Avro messages with Schema Registry between the Integration service (Go) and the engine (Kotlin). |
+| **The infrastructure comes up from scratch with one command** | Local Kubernetes (kind), AWS Emulator and modular Terraform, orchestrated by `up.sh`. |
 
 ---
 
-## A arquitetura em movimento
+## The architecture in motion
 
-A animação percorre os três fluxos principais. Cada cor é uma zona de responsabilidade, e o pulso num componente indica que ele acabou de receber algo.
+The animation walks through the three main flows. Each colour is a zone of responsibility, and a pulse on a component means it just received something.
 
 <p align="center">
-  <img src="docs/assets/arquitetura-fluxos.svg" alt="Animação dos três fluxos da arquitetura: cadastro no catálogo, início do fluxo de um contrato e carga por arquivo" width="100%">
+  <img src="docs/assets/arquitetura-fluxos.svg" alt="Animation of the three architecture flows: catalogue registration, starting a contract's flow and file load" width="100%">
 </p>
 
-> A versão interativa, com pausa, passo a passo e velocidade, está em [`docs/arquitetura.html`](docs/arquitetura.html). Baixe e abra no navegador.
+> The interactive version, with pause, step by step and speed, is in [`docs/arquitetura.html`](docs/arquitetura.html) (Portuguese). Download it and open it in a browser.
 
 ---
 
-## Componentes
+## Components
 
-| Zona | Componente | Tecnologia | Papel |
+| Zone | Component | Technology | Role |
 |---|---|---|---|
-| Entrada | **Front** | React (micro-frontends) | Monta o cenário (sucesso ou falha por etapa), inicia o fluxo e acompanha o dashboard. |
-| Entrada | **BFF** | Go | Autenticação, autorização e progresso em tempo real por SSE. Sem regra de negócio. |
-| Escrita | **API** | Go | Recebe por REST, valida e chama a Integração. Cadastra o catálogo: é a **única** que grava eventos do catálogo. |
-| Escrita | **Event Store** | PostgreSQL | Fonte da verdade. Um stream por agregado, concorrência otimista por versão, eventos em JSON. |
-| Integração | **Integração** | Go | A porta de entrada: recebe REST e arquivos posicionais, valida e publica em **Avro** no Kafka. Responde `202`. |
-| Integração | **Bucket + fila** | S3 + SQS (AWS Emulator) | O arquivo cai no bucket e o S3 avisa por uma fila, com DLQ após 3 tentativas. |
-| Mensageria | **Kafka + Schema Registry** | Kafka, Avro | Transporte. Nunca é a origem de um fato. |
-| Mensageria | **Debezium** | Kafka Connect, CDC | Lê o log de transações do Postgres e publica os eventos, com o `stream_id` como chave. |
-| Processamento | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | O **motor de fluxos**: resolve e fixa o fluxo pela herança, chama os enablers e grava os eventos do contrato. |
-| Processamento | **Enablers** | simulados (REST e arquivo) | Os sistemas externos. Respondem conforme a posição da etapa no `cd_retorno`. |
-| Leitura | **Projection** | Go | Consome os eventos e monta o modelo de leitura, incluindo a configuração efetiva de cada nó. |
-| Leitura | **MongoDB** | MongoDB | Modelo de leitura para as telas. Mostra, mas não decide nada. |
-| Tempo real | **Redis Stream** | Redis | Progresso efêmero até o dashboard. Não vira evento de domínio. |
+| Entry | **Front end** | React (micro-frontends) | Sets up the scenario (success or failure per step), starts the flow and follows the dashboard. |
+| Entry | **BFF** | Go | Authentication, authorization and real-time progress over SSE. No business rules. |
+| Write | **API** | Go | Receives REST, validates and calls the Integration service. Registers the catalogue: it is the **only** writer of catalogue events. |
+| Write | **Event Store** | PostgreSQL | Source of truth. One stream per aggregate, optimistic concurrency by version, events in JSON. |
+| Integration | **Integration** | Go | The front door: receives REST and positional files, validates and publishes **Avro** to Kafka. Answers `202`. |
+| Integration | **Bucket + queue** | S3 + SQS (AWS Emulator) | The file lands in the bucket and S3 notifies through a queue, with a DLQ after 3 attempts. |
+| Messaging | **Kafka + Schema Registry** | Kafka, Avro | Transport. Never the origin of a fact. |
+| Messaging | **Debezium** | Kafka Connect, CDC | Reads the Postgres transaction log and publishes the events, keyed by `stream_id`. |
+| Processing | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | The **flow engine**: resolves and pins the flow through inheritance, calls the enablers and writes the contract events. |
+| Processing | **Enablers** | simulated (REST and file) | The external systems. They answer according to the step's position in `return_code`. |
+| Read | **Projection** | Go | Consumes the events and builds the read model, including each node's effective configuration. |
+| Read | **MongoDB** | MongoDB | Read model for the screens. Shows, never decides. |
+| Real time | **Redis Stream** | Redis | Ephemeral progress up to the dashboard. Never becomes a domain event. |
 
-**Um escritor por agregado:** a API grava o catálogo, o Spring Batch grava os contratos e a Projection escreve no MongoDB. Ninguém escreve no que é do outro.
+**One writer per aggregate:** the API writes the catalogue, Spring Batch writes contracts and the Projection writes MongoDB. Nobody writes what belongs to someone else.
 
 ---
 
-## Os três fluxos
+## The three flows
 
 <details open>
-<summary><b>1 · Cadastrar no catálogo</b>: um fundo nasce com programa, produto e modalidade numa transação</summary>
+<summary><b>1 · Register in the catalogue</b>: a fund is born with a program, product and modality in one transaction</summary>
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor U as Usuário / seed
+    actor U as User / seed
     participant API as API (Go)
     participant ES as Event Store (Postgres)
     participant DBZ as Debezium
     participant K as Kafka
     participant P as Projection (Go)
     participant M as MongoDB
-    U->>API: CadastrarFundo (com fluxo e carga)
-    API->>API: valida nascimento mínimo, códigos e fluxo existente
-    API->>ES: FundoCadastrado, ProgramaCadastrado,<br/>ProdutoCadastrado, ModalidadeCadastrada (1 transação)
-    ES-->>DBZ: log de transações (WAL)
-    DBZ->>K: eventos do catálogo (chave = stream_id)
-    K->>P: consome
-    P->>M: configuração efetiva de cada nó, com a origem de cada valor
+    U->>API: RegisterFund (with flow and load)
+    API->>API: validates minimal birth, codes and existing flow
+    API->>ES: FundRegistered, ProgramRegistered,<br/>ProductRegistered, ModalityRegistered (1 transaction)
+    ES-->>DBZ: transaction log (WAL)
+    DBZ->>K: catalogue events (key = stream_id)
+    K->>P: consumes
+    P->>M: effective configuration of each node, with the origin of each value
 ```
 </details>
 
 <details>
-<summary><b>2 · Iniciar o fluxo de um contrato</b>: o usuário monta o cenário e acompanha em tempo real</summary>
+<summary><b>2 · Start a contract's flow</b>: the user sets up the scenario and follows it in real time</summary>
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor F as Front
+    actor F as Front end
     participant B as BFF
     participant API as API
-    participant I as Integração
+    participant I as Integration
     participant K as Kafka
     participant SB as Spring Batch
     participant E as Enabler
     participant ES as Event Store
     participant R as Redis Stream
-    F->>B: inicia fluxo (contratos + cd_retorno)
-    B->>API: REST (autenticado)
+    F->>B: start flow (contracts + return_code)
+    B->>API: REST (authenticated)
     API->>I: REST
-    I->>K: mensagem Avro
+    I->>K: Avro message
     I-->>API: 202 Accepted
-    K->>SB: consome
-    SB->>ES: FluxoIniciado (fluxo resolvido pela herança e fixado)
-    loop cada etapa do fluxo
-        SB->>E: chama o enabler da etapa
-        E-->>SB: sucesso ou falha (posição do cd_retorno)
-        SB->>ES: EtapaConcluida / EtapaFalhou
-        SB->>R: progresso
-        R-->>B: lê o stream
+    K->>SB: consumes
+    SB->>ES: FlowStarted (flow resolved through inheritance and pinned)
+    loop each step of the flow
+        SB->>E: calls the step's enabler
+        E-->>SB: success or failure (return_code position)
+        SB->>ES: StepCompleted / StepFailed
+        SB->>R: progress
+        R-->>B: reads the stream
         B-->>F: SSE
     end
-    SB->>ES: ContratoLiquidado (se todas deram sucesso)
-    Note over ES,F: Debezium → Kafka → Projection → MongoDB atualiza o dashboard
+    SB->>ES: ContractSettled (if every step succeeded)
+    Note over ES,F: Debezium → Kafka → Projection → MongoDB updates the dashboard
 ```
 </details>
 
 <details>
-<summary><b>3 · Carga por arquivo</b>: o conteúdo nunca viaja pelo Kafka</summary>
+<summary><b>3 · File load</b>: the content never travels through Kafka</summary>
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant S3 as Bucket S3
-    participant Q as Fila SQS
-    participant I as Integração
+    participant S3 as S3 bucket
+    participant Q as SQS queue
+    participant I as Integration
     participant K as Kafka
     participant SB as Spring Batch
     participant ES as Event Store
-    S3->>Q: ObjectCreated (F1/P1/... + máscara do layout)
-    Q->>I: notificação (pelo menos uma vez)
-    I->>I: nó pelo prefixo, layout pela máscara, valida a estrutura
-    I->>K: ArquivoRecebido (só bucket, chave, tamanho e etag)
-    K->>SB: consome
-    SB->>S3: lê o arquivo em chunks
-    SB->>ES: ContratoCarregado por linha (duplicados ignorados)
-    Note over I,SB: idempotência por bucket + chave + etag
+    S3->>Q: ObjectCreated (F1/P1/... + layout mask)
+    Q->>I: notification (at least once)
+    I->>I: node by prefix, layout by mask, validates structure
+    I->>K: FileReceived (only bucket, key, size and etag)
+    K->>SB: consumes
+    SB->>S3: reads the file in chunks
+    SB->>ES: ContractLoaded per line (duplicates ignored)
+    Note over I,SB: idempotency by bucket + key + etag
 ```
 </details>
 
 ---
 
-## O domínio
+## The domain
 
-### Hierarquia e identidade
+### Hierarchy and identity
 
-O catálogo é uma árvore de **quatro níveis fixos**. Um contrato é identificado pelo **caminho completo mais o número** que vem na linha do arquivo, por exemplo `F1-P1-PR1-M1 #42`. Os códigos são únicos só entre irmãos, então `F1-P1` e `F2-P1` são nós diferentes.
+The catalogue is a tree with **four fixed levels**. A contract is identified by its **full path plus the number** that comes in the file line, for example `F1-P1-PR1-M1 #42`. Codes are unique only among siblings, so `F1-P1` and `F2-P1` are different nodes.
 
-### Fluxos dinâmicos e herança
+### Dynamic flows and inheritance
 
-Este é o coração do projeto.
+This is the heart of the project.
 
-- O motor conhece um **registro de etapas** em código: `solicitar`, `pagar`, `recuperar`, `antifraude` e `notificar`, cada uma com suas implementações (`rest`, `arquivo`, `parcelado/v1`...).
-- Um **fluxo** é uma lista **ordenada, versionada e imutável** dessas etapas. Mudar um fluxo é cadastrar uma versão nova.
-- Cada nó **aponta para um fluxo** ou **herda** o do pai. O fundo sempre define, e é o padrão de tudo abaixo.
-- O fluxo é **fixado no início** do fluxo do contrato. Se o nó mudar depois, quem já começou não muda.
+- The engine knows a **step registry** in code: `request`, `pay`, `recover`, `antifraud` and `notify`, each with its implementations (`rest`, `file`, `installments/v1`...).
+- A **flow** is an **ordered, versioned and immutable** list of those steps. Changing a flow means registering a new version.
+- Each node **points to a flow** or **inherits** its parent's. The fund always defines one, and it is the default for everything below it.
+- The flow is **pinned when** the contract's flow starts. If the node changes later, contracts already started do not.
 
 <p align="center">
-  <img src="docs/assets/heranca-e-execucao.svg" alt="Animação: a modalidade M1 herda antifraude/v1 do produto e falha na antifraude com cd_retorno 01000; a M2 define padrao/v1 e é liquidada com 000" width="100%">
+  <img src="docs/assets/heranca-e-execucao.svg" alt="Animation: modality M1 inherits antifraude/v1 from its product and fails at antifraud with return code 01000; M2 defines padrao/v1 and settles with 000" width="100%">
 </p>
 
-| Fluxo | Etapas |
+| Flow | Steps |
 |---|---|
-| `padrao/v1` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v1) |
-| `padrao/v2` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v2) |
-| `arquivo/v1` | solicitar(arquivo) → pagar(arquivo) → recuperar(parcela-unica) |
-| `antifraude/v1` | solicitar(rest) → antifraude → pagar(arquivo) → notificar(rest) → recuperar(parcela-unica) |
-| `pagamento-direto/v1` | solicitar(arquivo) → pagar(rest) |
+| `default/v1` | request(rest) → pay(rest) → recover(installments/v1) |
+| `default/v2` | request(rest) → pay(rest) → recover(installments/v2) |
+| `file/v1` | request(file) → pay(file) → recover(single-installment) |
+| `antifraud/v1` | request(rest) → antifraud → pay(file) → notify(rest) → recover(single-installment) |
+| `direct-payment/v1` | request(file) → pay(rest) |
 
-O catálogo de teste tem **30 nós** (2 fundos, 4 programas, 8 produtos e 16 modalidades) desenhados para exercitar cada caso de herança: herança pura, sobrescrita em cada nível, voltar ao valor do avô, definir igual ao pai, versões diferentes do mesmo fluxo. A configuração efetiva esperada de cada modalidade está tabelada e vira teste automatizado. Veja [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md).
+The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated and becomes an automated test. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese).
 
-### Ciclo de vida do contrato e `cd_retorno`
+### Contract lifecycle and `return_code`
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "Em andamento (etapa X)" as EmAndamento
-    state "Falhou na etapa X" as Falhou
-    [*] --> Carregado: carga de arquivo
-    Carregado --> EmAndamento: FluxoIniciado
-    EmAndamento --> EmAndamento: EtapaConcluida (próxima etapa)
-    EmAndamento --> Falhou: EtapaFalhou
-    EmAndamento --> Liquidado: todas as etapas com sucesso
-    Falhou --> [*]
-    Liquidado --> [*]
+    state "In progress (step X)" as InProgress
+    state "Failed at step X" as Failed
+    [*] --> Loaded: file load
+    Loaded --> InProgress: FlowStarted
+    InProgress --> InProgress: StepCompleted (next step)
+    InProgress --> Failed: StepFailed
+    InProgress --> Settled: every step succeeded
+    Failed --> [*]
+    Settled --> [*]
 ```
 
-O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é falha. A primeira falha para o fluxo. Em `antifraude/v1`, `01000` falha na antifraude; em `padrao/v1`, `000` liquida o contrato. Os textos e tempos simulados de cada enabler estão em [`docs/enablers-simulados.md`](docs/enablers-simulados.md).
+`return_code` has **one position per step** of the flow: `0` is success and `1` is failure. The first failure stops the flow. In `antifraud/v1`, `01000` fails at antifraud; in `default/v1`, `000` settles the contract. The simulated texts and timings of each enabler are in [`docs/enablers-simulados.md`](docs/enablers-simulados.md) (Portuguese).
 
 ---
 
-## Onde o projeto está: fase 0
+## Where the project stands: phase 0
 
-A fase 0 monta a **estrutura e a infraestrutura local**. Ainda não há regra de domínio rodando, mas tudo o que as próximas fases precisam para subir já está de pé, e reproduzível com um comando.
+Phase 0 sets up the **structure and the local infrastructure**. No domain rule runs yet, but everything the next phases need is up, and reproducible with one command.
 
-### O que já existe
+### What exists
 
-- **4 serviços Go** (`api`, `bff`, `integration`, `projection`) ligados por `go.work`, com `GET /health` em `net/http`, testes de tabela e imagens *distroless*.
-- **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`.
-- **Kubernetes local com kind**, com os serviços expostos por NodePort nas portas 8080 a 8084.
-- **AWS Emulator** (o emulador oficial da AWS) dentro do cluster, com **bucket S3, fila SQS, DLQ e notificação S3 → SQS** criados por Terraform.
-- **Spike SP-01 validado:** um arquivo que cai no bucket gera uma mensagem na fila, exatamente como na AWS real.
-- **`up.sh`** sobe tudo do zero: cluster, imagens, emulador, recursos da AWS e os 5 serviços `Ready`.
+- **4 Go services** (`api`, `bff`, `integration`, `projection`) in a single Go module (`go.mod` at the root), with `GET /health` on `net/http`, table-driven tests and *distroless* images.
+- **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`.
+- **Local Kubernetes with kind**, with the services exposed through NodePorts 8080 to 8084.
+- **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
+- **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
+- **`up.sh`** brings everything up from scratch: cluster, images, emulator, AWS resources and the 5 services `Ready`.
+- **CI** on GitHub Actions: `go vet`, `go test` and `gradle test` on every push and pull request.
 
-### Infraestrutura como código, em camadas
+### Layered infrastructure as code
 
 ```mermaid
 flowchart LR
     subgraph up["up.sh"]
       direction LR
-      A["00-cluster<br/>kind + portas"] --> IMG["build + kind load<br/>das imagens"]
-      IMG --> B["10-platform<br/>namespace platform<br/>AWS Emulator"]
-      B --> H{{"emulador<br/>responde?"}}
-      H --> C["20-aws<br/>bucket, filas, DLQ,<br/>política, notificação"]
-      C --> D["30-apps<br/>namespace apps<br/>5 serviços"]
+      A["00-cluster<br/>kind + ports"] --> IMG["build + kind load<br/>of the images"]
+      IMG --> B["10-platform<br/>platform namespace<br/>AWS Emulator"]
+      B --> H{{"emulator<br/>answers?"}}
+      H --> C["20-aws<br/>bucket, queues, DLQ,<br/>policy, notification"]
+      C --> D["30-apps<br/>apps namespace<br/>5 services"]
     end
 ```
 
-Cada pasta em `infra/terraform` é um módulo com estado próprio, aplicado em ordem. O `down.sh` destrói só o cluster, que leva tudo junto, e limpa o estado dos outros módulos.
+Each folder in `infra/terraform` is a module with its own state, applied in order. `down.sh` destroys only the cluster, which takes everything with it, and clears the other modules' state.
 
-### O que a fase 0 ensinou
+### What phase 0 taught
 
-Problemas reais que apareceram e viraram documentação no [guia da fase 0](docs/fase-0.md):
+Real problems that came up and became documentation in the [phase 0 guide](docs/fase-0.md) (Portuguese):
 
-- **cgroup v1 derruba o kubelet.** O Docker no WSL precisa estar em cgroup v2 (`kernelCommandLine = cgroup_no_v1=all` no `.wslconfig`).
-- **O emulador valida como a AWS real.** A notificação S3 → SQS é recusada sem uma política na fila autorizando o S3, e a fila recebe um `s3:TestEvent` ao configurar a notificação, que o consumidor terá de ignorar.
-- **O provider do kind não registra o contexto no `~/.kube/config`.** Sem `kind export kubeconfig`, os módulos seguintes não encontram o cluster.
-- **`set -e` + `pipefail` + `grep` sem resultado** abortavam o diagnóstico no meio e deixavam um cluster sem as portas mapeadas.
-- **Apagar estado do Terraform** só é seguro quando o cluster inteiro já não existe; com ele de pé, deixa recursos órfãos.
+- **cgroup v1 brings the kubelet down.** Docker on WSL must run on cgroup v2 (`kernelCommandLine = cgroup_no_v1=all` in `.wslconfig`).
+- **The emulator validates like real AWS.** The S3 → SQS notification is refused without a queue policy that authorizes S3, and the queue receives an `s3:TestEvent` when the notification is configured, which the consumer will have to ignore.
+- **The kind provider does not register the context in `~/.kube/config`.** Without `kind export kubeconfig`, the next modules cannot find the cluster.
+- **`set -e` + `pipefail` + a `grep` with no match** aborted the diagnosis halfway and left a cluster without its port mappings.
+- **Deleting Terraform state** is only safe when the whole cluster is already gone; with it up, it leaves orphaned resources.
 
 ---
 
-## Como rodar
+## How to run
 
-### Pré-requisitos
+### Prerequisites
 
-| Ferramenta | Observação |
+| Tool | Note |
 |---|---|
-| Docker | Em **cgroup v2**: `docker info --format '{{.CgroupVersion}}'` deve mostrar `2` |
-| kind, kubectl | kubectl recente (1.27 é antigo demais) |
+| Docker | On **cgroup v2**: `docker info --format '{{.CgroupVersion}}'` must print `2` |
+| kind, kubectl | A recent kubectl (1.27 is too old) |
 | Terraform ≥ 1.9 | |
-| Go 1.27 e JDK 25 | Só para rodar e testar os serviços fora do cluster |
-| AWS CLI v2 | Opcional, para testar bucket e fila |
+| Go 1.27 and JDK 25 | Only to run and test the services outside the cluster |
+| AWS CLI v2 | Optional, to test the bucket and the queue |
 
-Os scripts foram feitos para Git Bash ou qualquer shell Linux/macOS. No Windows, os `.sh` precisam estar com fim de linha LF.
+The scripts are meant for Git Bash or any Linux/macOS shell. On Windows, the `.sh` files must have LF line endings.
 
-### Subir e derrubar
+### Up and down
 
 ```bash
-./infra/scripts/up.sh     # cluster, imagens, emulador, AWS e os 5 serviços
-./infra/scripts/down.sh   # destrói o cluster e limpa o estado
+./infra/scripts/up.sh     # cluster, images, emulator, AWS and the 5 services
+./infra/scripts/down.sh   # destroys the cluster and clears state
 ```
 
-### Conferir
+### Check
 
 ```bash
 kubectl --context kind-event-arch -n apps get pods     # 5 pods 1/1 Running
@@ -304,144 +307,153 @@ curl localhost:8084/actuator/health                    # batch
 curl -ks https://127.0.0.1:9297/__admin/health         # AWS Emulator
 ```
 
-### Testar a notificação S3 → SQS
+### Test the S3 → SQS notification
 
 ```bash
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
 ep="--endpoint-url https://127.0.0.1:9297 --no-verify-ssl"
 
-echo "linha de teste" > /tmp/teste.txt
-aws $ep s3 cp /tmp/teste.txt s3://event-arch-cargas/F1/teste.txt
+echo "test line" > /tmp/test.txt
+aws $ep s3 cp /tmp/test.txt s3://event-arch-cargas/F1/test.txt
 
 url=$(aws $ep sqs get-queue-url --queue-name cargas-notificacoes --query QueueUrl --output text)
 aws $ep sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wait-time-seconds 5
 ```
 
-| Serviço | Porta |
+| Service | Port |
 |---|---|
 | api · bff · integration · projection | 8080 · 8081 · 8082 · 8083 |
 | batch | 8084 |
-| AWS Emulator | 9297 (HTTPS, certificado autoassinado) |
+| AWS Emulator | 9297 (HTTPS, self-signed certificate) |
 
 ---
 
-## Roteiro
+## Roadmap
 
-Do mais simples ao mais pesado, uma fatia por vez. Cada fase ganha um guia passo a passo em `docs/fase-<n>.md` quando começa. A partir da fase 3, cada fase também acrescenta recursos do Kubernetes, para o cluster crescer junto com o sistema.
+From the simplest to the heaviest, one slice at a time. A credit slice runs end to end before Kafka and Debezium come in. The step-by-step plan, with each task tagged as hand-written, agent-written, doc, ADR or LinkedIn post, is in [`docs/backlog.md`](docs/backlog.md).
 
-| Fase | Status | O que entra | O que põe à prova |
+| Phase | Status | What goes in | What it proves |
 |---|:---:|---|---|
-| **0 · Estrutura** | 🟡 finalizando | Módulos Go, Spring Batch em Kotlin, Dockerfiles, kind, AWS Emulator, Terraform, `up`/`down` | Infra local reproduzível; S3 → SQS no emulador |
-| **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
-| **2 · Domínio do catálogo** | ⬜ | Nós, níveis, fluxos e resolução da configuração efetiva, com testes de tabela | A herança calcula exatamente o que o catálogo de teste espera |
-| **3 · Event Store e comandos** | ⬜ | Tabela de eventos, concorrência otimista, comandos do catálogo e seed. **K8s:** StatefulSet com PVC, ConfigMap e Secret, liveness e startup probes, seed como Job | Event Sourcing; conflitos de versão como erro esperado |
-| **4 · Publicação e leitura** | ⬜ | Debezium, Kafka, Projection e MongoDB. **K8s:** Strimzi por Helm (operador e CRDs), requests e limits | Outbox por CDC sem escrita dupla; CQRS eventual |
-| **5 · Processamento do contrato** | ⬜ | Jobs do Spring Batch, estados do contrato, enablers guiados pelo `cd_retorno`. **K8s:** JVM dentro do limite do container, desligamento gracioso | Fluxos dinâmicos fixados no contrato |
-| **6 · Entrada e carga** | ⬜ | Integração com Avro e Schema Registry, bucket, leitura em chunks, gerador de arquivos. **K8s:** metrics-server, HPA, rollout e rollback | Claim check; idempotência na entrega "pelo menos uma vez" |
-| **7 · Tempo real e front** | ⬜ | Redis Stream, SSE, autenticação no BFF, montagem de cenário e dashboard. **K8s:** Gateway API no lugar dos NodePorts, NetworkPolicy | Streaming até o cliente |
-| **8 · Observabilidade e RAG** | ⬜ | Métricas, traces entre serviços e uma camada de RAG sobre o sistema. **K8s:** kube-prometheus-stack, ServiceMonitor, RBAC mínimo | Operar e explicar o sistema |
+| **0 · Structure and hygiene** | 🟡 wrapping up | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
+| **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
+| **2 · Domain map and catalogue** | 🟡 started | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
+| **3 · Credit core** | ⬜ | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
+| **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
+| **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
+| **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
+| **7 · Policy replay** | ⬜ | Reprocess past contracts with a new eligibility policy and compare (champion/challenger) | Why Event Sourcing fits credit auditing |
+| **8 · Observability** | ⬜ | Batch metrics and a trace from file to event | Operate and explain the system |
 
 ---
 
-## Evolução arquitetural (backlog)
+## Architecture evolution (backlog)
 
-O que ficou para depois, com o motivo e o gatilho para retomar, está em [`docs/backlog-futuro.md`](docs/backlog-futuro.md). Os destaques:
+What was left for later, with the reason and the trigger to pick it up, is in [`docs/backlog-futuro.md`](docs/backlog-futuro.md) (Portuguese). Highlights:
 
-### Do laboratório para a produção
+### From lab to production
 
-O `up.sh` com `kind load` e estado local serve ao estudo, mas não é como se entrega software. O próximo passo de infraestrutura (**DT-22**) é migrar, em etapas, para o fluxo real:
+`up.sh` with `kind load` and local state serves the study, but it is not how software is shipped. The next infrastructure step (**DT-22**) is to move, in stages, to the real flow:
 
 ```mermaid
 flowchart LR
-    A["Hoje<br/>kind load + estado local"] --> B["Registry de imagens<br/>(local → ECR)"]
-    B --> C["CI: build e publicação<br/>tag = hash do commit"]
-    C --> D["Terraform com estado remoto,<br/>lock e ambientes separados"]
-    D --> E["Pipeline de infra<br/>plan na revisão, apply aprovado"]
-    E --> F["Deploy por GitOps<br/>Argo CD ou Flux"]
-    F --> G["EKS efêmero<br/>(DT-19)"]
+    A["Today<br/>kind load + local state"] --> B["Image registry<br/>(local → ECR)"]
+    B --> C["CI: build and publish<br/>tag = commit hash"]
+    C --> D["Terraform with remote state,<br/>locking and separate environments"]
+    D --> E["Infra pipeline<br/>plan on review, approved apply"]
+    E --> F["GitOps deploy<br/>Argo CD or Flux"]
+    F --> G["Ephemeral EKS<br/>(DT-19)"]
 ```
 
-Segredos fora do código em todas as etapas. O EKS só entra com orçamento definido e com o Terraform destruindo tudo ao final.
+Secrets stay out of the code at every stage. EKS only comes in with a set budget and with Terraform destroying everything at the end.
 
-### Ideias de evolução
+### Evolution ideas
 
-| Tema | Itens |
+| Theme | Items |
 |---|---|
-| **Motor de fluxos** | Ramificações e etapas em paralelo (DT-21); nova tentativa de etapa (DT-04); comparação com motores prontos como Temporal, Camunda e Conductor (DT-18) |
-| **Nuvem gerenciada** | Uma versão com EventBridge e Step Functions no lugar de Kafka e Spring Batch, em repositório separado, comparando os trade-offs (DT-18) |
-| **Dados e volume** | Snapshots no Event Store (DT-08); histórico quente e frio (DT-09); carga de arquivos de 2 GB com processamento particionado (DT-10); cache de configuração no Redis só se as métricas pedirem (DT-11) |
-| **Qualidade da entrada** | Validação linha a linha com quarentena (DT-01); retomada de carga que falhou no meio (DT-05); webhook como entrada externa (DT-03) |
-| **Operação** | Observabilidade com métricas, traces e logs (DT-13); RAG sobre o sistema (DT-14); segurança do BFF (DT-15) |
-| **AWS de verdade** | Laboratório de IAM com S3 e SQS (DT-16); certificações (DT-17) |
+| **Flow engine** | Branching and parallel steps (DT-21); step retry (DT-04); comparison with off-the-shelf engines such as Temporal, Camunda and Conductor (DT-18) |
+| **Managed cloud** | A version with EventBridge and Step Functions instead of Kafka and Spring Batch, in a separate repository, comparing the trade-offs (DT-18) |
+| **Data and volume** | Event Store snapshots (DT-08); hot and cold history (DT-09); 2 GB file loads with partitioned processing (DT-10); configuration cache in Redis only if metrics ask for it (DT-11) |
+| **Input quality** | Line-by-line validation with quarantine (DT-01); resuming a load that failed halfway (DT-05); webhook as external input (DT-03) |
+| **Operations** | Observability with metrics, traces and logs (DT-13); RAG over the system (DT-14); BFF security (DT-15) |
+| **Real AWS** | IAM lab with S3 and SQS (DT-16); certifications (DT-17) |
 
-### Validações técnicas pendentes
+### Pending technical validations
 
-| Spike | O que verificar |
+| Spike | What to check |
 |---|---|
-| SP-02 | Consumo de memória do emulador com um arquivo de ~500 MB |
-| SP-03 | Debezium no kind, com Postgres em `wal_level=logical` |
-| SP-04 | Schema Registry no kind, com Avro entre Go e Kotlin |
+| SP-02 | Emulator memory use with a ~500 MB file |
+| SP-03 | Debezium on kind, with Postgres on `wal_level=logical` |
+| SP-04 | Schema Registry on kind, with Avro between Go and Kotlin |
 
 ---
 
-## Decisões registradas (ADRs)
+## Recorded decisions (ADRs)
 
-| ADR | Decisão |
+Each ADR is in English, with a Portuguese copy in [`docs/adr/pt-br/`](docs/adr/pt-br/).
+
+| ADR | Decision |
 |---|---|
-| [001](docs/adr/001-identidade-do-contrato.md) | O contrato é identificado pelo caminho completo mais o número que vem da carga |
-| [002](docs/adr/002-heranca-de-configuracao.md) | Fluxos versionados e imutáveis, herdados pela hierarquia e fixados no contrato |
-| [003](docs/adr/003-cadastro-do-catalogo.md) | Catálogo cadastrado por comandos e guardado como eventos, com nascimento mínimo |
-| [004](docs/adr/004-api-integracao-e-processamento.md) | Integração como porta única de entrada; Spring Batch como motor; Avro entre Go e Kotlin |
-| [005](docs/adr/005-carga-em-lote-por-bucket.md) | Carga por bucket com notificação SQS e claim check |
-| [006](docs/adr/006-event-store-e-publicacao.md) | Event Store no Postgres, concorrência otimista e outbox por CDC com Debezium |
+| [001](docs/adr/001-contract-identity.md) | A contract is identified by its full path plus the number that comes from the load |
+| [002](docs/adr/002-configuration-inheritance.md) | Versioned, immutable flows, inherited through the hierarchy and pinned on the contract |
+| [003](docs/adr/003-catalogue-registration.md) | Catalogue registered through commands and stored as events, with minimal birth |
+| [004](docs/adr/004-api-integration-and-processing.md) | Integration as the single front door; Spring Batch as the engine; Avro between Go and Kotlin |
+| [005](docs/adr/005-bucket-batch-load.md) | Load through a bucket with SQS notification and claim check |
+| [006](docs/adr/006-event-store-and-publishing.md) | Event Store on Postgres, optimistic concurrency and outbox via CDC with Debezium |
 
-Cada ADR traz contexto, decisão, consequências e **alternativas consideradas**, inclusive as descartadas e o porquê.
+Each ADR has context, decision, consequences and **alternatives considered**, including the rejected ones and why.
 
 ---
 
-## Estrutura do repositório
+## Repository layout
 
 ```text
-event-arch/
+credit-lab/
 ├── app/
-│   ├── api/            Go · REST, catálogo e leituras
-│   ├── bff/            Go · auth e SSE
-│   ├── integration/    Go · porta de entrada (REST, arquivo → Avro)
-│   ├── projection/     Go · modelo de leitura
-│   └── batch/          Kotlin · Spring Batch, o motor de fluxos
+│   ├── api/            Go · REST, catalogue and reads
+│   ├── bff/            Go · auth and SSE
+│   ├── integration/    Go · front door (REST, file → Avro)
+│   ├── projection/     Go · read model
+│   ├── internal/       Go · shared domain (catalogue)
+│   └── batch/          Kotlin · Spring Batch, the flow engine
 ├── infra/
-│   ├── aws-emulator/   Dockerfile do AWS Emulator
+│   ├── aws-emulator/   AWS Emulator Dockerfile
 │   ├── terraform/
 │   │   ├── 00-cluster/   kind
-│   │   ├── 10-platform/  namespace platform + emulador
-│   │   ├── 20-aws/       bucket, filas, DLQ, notificação
-│   │   └── 30-apps/      namespace apps + 5 serviços
-│   └── scripts/        up.sh e down.sh
+│   │   ├── 10-platform/  platform namespace + emulator
+│   │   ├── 20-aws/       bucket, queues, DLQ, notification
+│   │   └── 30-apps/      apps namespace + 5 services
+│   └── scripts/        up.sh and down.sh
 ├── docs/
-│   ├── arquitetura.html      visão interativa da arquitetura
-│   ├── fase-0.md             guia passo a passo da fase atual
-│   ├── catalogo-de-teste.md  os 30 nós e a configuração esperada
-│   ├── enablers-simulados.md etapas, cd_retorno, estados e textos
-│   ├── backlog-futuro.md     o que ficou para depois e quando retomar
-│   ├── adr/                  decisões arquiteturais
-│   └── assets/               animações deste README
-└── go.work
+│   ├── adr/                  architecture decisions (EN, with pt-br/)
+│   ├── backlog.md            the step-by-step plan, phase by phase
+│   ├── slices/               vertical slices: one per work session
+│   ├── arquitetura.html      interactive architecture view (PT)
+│   ├── fase-0.md             step-by-step guide for phase 0 (PT)
+│   ├── catalogo-de-teste.md  the 30 nodes and the expected configuration (PT)
+│   ├── enablers-simulados.md steps, return_code, states and texts (PT)
+│   ├── backlog-futuro.md     what was left for later and when to pick it up (PT)
+│   └── assets/               this README's animations
+├── scripts/            check.sh, slice.sh and backlog.sh
+├── .claude/            agent harness: hooks, skills, reviewers
+├── CLAUDE.md           rules for the coding agent
+└── go.mod
 ```
 
 ---
 
-## Como o projeto é conduzido
+## How the project is run
 
-- **Uma fatia por vez.** Cada fase termina com algo rodando e um checklist fechado antes da próxima começar.
-- **Documentar antes de codar.** O domínio foi modelado (catálogo de teste, enablers, ADRs) antes da primeira regra de negócio.
-- **O código é escrito à mão, para aprender.** A documentação, os diagramas e as revisões de código têm apoio de IA (Claude).
-- **Go idiomático primeiro.** Biblioteca padrão antes de dependência externa; Clean Architecture e DDD só onde não contrariam o Go. Domínio em português, código técnico em inglês.
-- **Problemas viram documentação.** Cada erro real da fase entra no guia, com sintoma, causa e conserto.
+- **One slice at a time.** Each slice in `docs/slices/` ends with something running and a closed checklist before the next one starts.
+- **Document before coding.** The domain was modelled (test catalogue, enablers, ADRs) before the first business rule.
+- **By hand what I must defend on a whiteboard, with an agent for the rest.** The domain core (paths listed in [`.claude/manual-paths`](.claude/manual-paths)) is written by hand, tests first. Infra, wiring between services, handlers and screens are written with Claude Code and reviewed. Agent commits carry `Co-Authored-By`. The harness lives in [`CLAUDE.md`](CLAUDE.md) and [`.claude/`](.claude).
+- **Idiomatic Go first.** Standard library before external dependencies; Clean Architecture and DDD only where they do not fight Go.
+- **English in the code, bilingual docs.** Code, identifiers, commits and PRs are in English. ADRs and this README have Portuguese copies, and every PR updates the README in both languages.
+- **Problems become documentation.** Every real error in a slice goes into its notes, with symptom, cause and fix.
 
 ---
 
 <div align="center">
 
-Feito por **[Danillo Mello](https://github.com/DanilloMello)** como laboratório de arquitetura.
+Built by **[Danillo Mello](https://github.com/DanilloMello)** as an architecture lab.
 
 </div>

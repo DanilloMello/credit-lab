@@ -1,0 +1,5 @@
+# Paths written by hand by Danillo. One per line, shell pattern relative to the repo root.
+# * matches anything, slashes included. Delete a line to open a path to the agent.
+app/internal/catalogue/*
+*/domain/*
+*/dominio/*
