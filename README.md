@@ -243,7 +243,7 @@ Phase 0 sets up the **structure and the local infrastructure**. No domain rule r
 
 - **4 Go services** (`api`, `bff`, `integration`, `projection`) in a single Go module (`go.mod` at the root), with `GET /health` on `net/http`, table-driven tests and *distroless* images.
 - **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`.
-- **Local Kubernetes with kind**, with the services exposed through NodePorts 8080 to 8084.
+- **Local Kubernetes with kind**, with the services exposed through NodePorts mapped to host ports 18080 to 18084.
 - **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
 - **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
 - **`up.sh`** brings everything up from scratch: cluster, images, emulator, AWS resources and the 5 services `Ready`.
@@ -272,6 +272,7 @@ Real problems that came up and became documentation in the [phase 0 guide](docs/
 - **cgroup v1 brings the kubelet down.** Docker on WSL must run on cgroup v2 (`kernelCommandLine = cgroup_no_v1=all` in `.wslconfig`).
 - **The emulator validates like real AWS.** The S3 → SQS notification is refused without a queue policy that authorizes S3, and the queue receives an `s3:TestEvent` when the notification is configured, which the consumer will have to ignore.
 - **The kind provider does not register the context in `~/.kube/config`.** Without `kind export kubeconfig`, the next modules cannot find the cluster.
+- **Windows reserves port ranges.** Hyper-V/WSL blocks ranges that change across boots, and 8080 fell in one (`bind: ... forbidden by its access permissions`). Host ports now sit at 18080+ with a configurable offset; `netsh interface ipv4 show excludedportrange protocol=tcp` shows the reserved ranges.
 - **`set -e` + `pipefail` + a `grep` with no match** aborted the diagnosis halfway and left a cluster without its port mappings.
 - **Deleting Terraform state** is only safe when the whole cluster is already gone; with it up, it leaves orphaned resources.
 
@@ -302,16 +303,16 @@ The scripts are meant for Git Bash or any Linux/macOS shell. On Windows, the `.s
 
 ```bash
 kubectl --context kind-credit-lab -n apps get pods     # 5 pods 1/1 Running
-curl localhost:8080/health                             # api
-curl localhost:8084/actuator/health                    # batch
-curl -ks https://127.0.0.1:9297/__admin/health         # AWS Emulator
+curl localhost:18080/health                            # api
+curl localhost:18084/actuator/health                   # batch
+curl -ks https://127.0.0.1:19297/__admin/health        # AWS Emulator
 ```
 
 ### Test the S3 → SQS notification
 
 ```bash
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
-ep="--endpoint-url https://127.0.0.1:9297 --no-verify-ssl"
+ep="--endpoint-url https://127.0.0.1:19297 --no-verify-ssl"
 
 echo "test line" > /tmp/test.txt
 aws $ep s3 cp /tmp/test.txt s3://credit-lab-loads/F1/test.txt
@@ -322,9 +323,11 @@ aws $ep sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wai
 
 | Service | Port |
 |---|---|
-| api · bff · integration · projection | 8080 · 8081 · 8082 · 8083 |
-| batch | 8084 |
-| AWS Emulator | 9297 (HTTPS, self-signed certificate) |
+| api · bff · integration · projection | 18080 · 18081 · 18082 · 18083 |
+| batch | 18084 |
+| AWS Emulator | 19297 (HTTPS, self-signed certificate) |
+
+Host ports are the in-cluster port plus `CREDIT_LAB_PORT_OFFSET` (default `10000`). If one of them is taken, run `CREDIT_LAB_PORT_OFFSET=20000 ./infra/scripts/up.sh`.
 
 ---
 

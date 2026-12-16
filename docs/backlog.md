@@ -17,6 +17,7 @@ Goal: a clean, honest public repository before any post drives people to it.
 - [x] `agent` Minimal CI (`go test`, `gradle test`)
 - [x] `doc` README in English and Portuguese; ADRs 001–006 in both languages
 - [x] `agent` Untrack the kubeconfig (`infra/terraform/00-cluster/event-arch-config`) and `app/batch/target/`
+- [x] `agent` Move host ports to 18080+ with a configurable offset (Windows reserves 8080), and make `up.sh` say when Docker is not responding
 - [ ] `manual` Recreate the kind cluster so the old key is worthless (`down.sh` then `up.sh`)
 - [x] `agent` Add secret scanning (gitleaks) to CI
 - [x] `agent` Rename what still says event-arch: `go.mod` module path, Kotlin package `eventarch`, kind cluster, image and bucket names

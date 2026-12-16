@@ -4,7 +4,18 @@ cd "$(dirname "$0")"
 
 tf() { terraform -chdir="../terraform/$1" "${@:2}"; }
 
-if [ "$(docker info --format '{{.CgroupVersion}}')" != "2" ]; then
+# Host ports = default + offset (api 18080 ... batch 18084, emulator 19297 by default).
+# Windows reserves port ranges that change across boots; set CREDIT_LAB_PORT_OFFSET to move them.
+offset="${CREDIT_LAB_PORT_OFFSET:-10000}"
+emulator_port=$((9297 + offset))
+export TF_VAR_host_port_offset="$offset"
+export TF_VAR_emulator_enpoint="https://127.0.0.1:$emulator_port"
+
+if ! cgroup=$(docker info --format '{{.CgroupVersion}}' 2>/dev/null); then
+    echo "Docker não está respondendo: abra ou reinicie o Docker Desktop." >&2
+    exit 1
+fi
+if [ "$cgroup" != "2" ]; then
     echo "Docker em cgroup v1: o kubelet não sobe. Ajuste o .wslconfig (passo 0)." >&2
     exit 1
 fi
@@ -40,7 +51,7 @@ kind load docker-image --name credit-lab "${images[@]}"
 
 tf 10-platform init -input=false
 tf 10-platform apply -auto-approve -input=false
-curl -kf --retry 30 --retry-delay 2 --retry-connrefused https://127.0.0.1:9297/__admin/health
+curl -kf --retry 30 --retry-delay 2 --retry-connrefused "https://127.0.0.1:$emulator_port/__admin/health"
 
 tf 20-aws init -input=false
 tf 20-aws apply -auto-approve -input=false
