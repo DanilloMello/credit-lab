@@ -5,7 +5,7 @@ plugins {
 	alias(libs.plugins.spring.dependency.management)
 }
 
-group = "com.danillomello.eventarch"
+group = "com.danillomello.creditlab"
 version = "0.0.1-SNAPSHOT"
 
 java {

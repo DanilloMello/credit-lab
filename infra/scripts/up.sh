@@ -10,33 +10,33 @@ if [ "$(docker info --format '{{.CgroupVersion}}')" != "2" ]; then
 fi
 
 # Sem cluster no kind, o estado de todos os módulos está velho e o refresh falha.
-if ! kind get clusters 2>/dev/null | grep -qx event-arch; then
+if ! kind get clusters 2>/dev/null | grep -qx credit-lab; then
     rm -f ../terraform/*/terraform.tfstate*
 fi
 
 diagnose() {
     echo ">> cluster não subiu; reproduzindo com --retain para ler o kubelet" >&2
-    kind delete cluster --name event-arch 2>/dev/null || true
-    kind create cluster --name event-arch --retain >/dev/null 2>&1 || true
-    kind export logs /tmp/kind-logs --name event-arch >/dev/null
+    kind delete cluster --name credit-lab 2>/dev/null || true
+    kind create cluster --name credit-lab --retain >/dev/null 2>&1 || true
+    kind export logs /tmp/kind-logs --name credit-lab >/dev/null
     grep -iE "cgroup|failed to run|not healthy|timed out" /tmp/kind-logs/*/kubelet.log | tail -n 20 >&2 || true
-    kind delete cluster --name event-arch
+    kind delete cluster --name credit-lab
 }
 
 tf 00-cluster init -input=false
 tf 00-cluster apply -auto-approve -input=false || { diagnose; exit 1; }
-kind export kubeconfig --name event-arch
+kind export kubeconfig --name credit-lab
 
-docker build -t event-arch/aws-emulator:dev ../aws-emulator
-images=(event-arch/aws-emulator:dev)
+docker build -t credit-lab/aws-emulator:dev ../aws-emulator
+images=(credit-lab/aws-emulator:dev)
 for svc in api bff integration projection; do
-    docker build -f "../../app/$svc/Dockerfile" -t "event-arch/$svc:dev" ../../
-    images+=("event-arch/$svc:dev")
+    docker build -f "../../app/$svc/Dockerfile" -t "credit-lab/$svc:dev" ../../
+    images+=("credit-lab/$svc:dev")
 done
-docker build -t "event-arch/batch:dev" ../../app/batch
-images+=(event-arch/batch:dev)
+docker build -t "credit-lab/batch:dev" ../../app/batch
+images+=(credit-lab/batch:dev)
 
-kind load docker-image --name event-arch "${images[@]}"
+kind load docker-image --name credit-lab "${images[@]}"
 
 tf 10-platform init -input=false
 tf 10-platform apply -auto-approve -input=false
@@ -50,7 +50,7 @@ tf 30-apps apply -auto-approve -input=false
 
 
 echo "=== PLATFORM ==="
-kubectl --context kind-event-arch -n platform get pods
+kubectl --context kind-credit-lab -n platform get pods
 echo "=== APPS ==="
-kubectl --context kind-event-arch -n apps get pods
+kubectl --context kind-credit-lab -n apps get pods
 

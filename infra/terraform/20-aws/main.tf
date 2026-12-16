@@ -33,25 +33,25 @@ provider "aws" {
     }
 }
 
-resource "aws_s3_bucket" "cargas" {
-    bucket = "event-arch-cargas"
+resource "aws_s3_bucket" "loads" {
+    bucket = "credit-lab-loads"
 }
 
-resource "aws_sqs_queue" "cargas_dlq" {
-    name = "cargas-notificacoes-dlq"
+resource "aws_sqs_queue" "loads_dlq" {
+    name = "loads-notifications-dlq"
 }
 
-resource "aws_sqs_queue" "cargas" {
-    name = "cargas-notificacoes"
+resource "aws_sqs_queue" "loads" {
+    name = "loads-notifications"
 
     redrive_policy = jsonencode({
-        deadLetterTargetArn = aws_sqs_queue.cargas_dlq.arn
+        deadLetterTargetArn = aws_sqs_queue.loads_dlq.arn
         maxReceiveCount     = 3
     })
 }
 
-resource "aws_sqs_queue_policy" "cargas" {
-    queue_url = aws_sqs_queue.cargas.id
+resource "aws_sqs_queue_policy" "loads" {
+    queue_url = aws_sqs_queue.loads.id
 
     policy = jsonencode({
         Version     = "2012-10-17"
@@ -59,17 +59,17 @@ resource "aws_sqs_queue_policy" "cargas" {
             Effect      = "Allow"
             Principal   = { Service = "s3.amazonaws.com" }
             Action      = "sqs:SendMessage"
-            Recource    = aws_sqs_queue.cargas.arn
+            Recource    = aws_sqs_queue.loads.arn
         }]
     })
 }
 
-resource "aws_s3_bucket_notification" "cargas" {
-    bucket = aws_s3_bucket.cargas.id
-    depends_on = [aws_sqs_queue_policy.cargas]
+resource "aws_s3_bucket_notification" "loads" {
+    bucket = aws_s3_bucket.loads.id
+    depends_on = [aws_sqs_queue_policy.loads]
     
     queue {
-       queue_arn    = aws_sqs_queue.cargas.arn
+       queue_arn    = aws_sqs_queue.loads.arn
        events       = ["s3:ObjectCreated:*"]
     }
 }

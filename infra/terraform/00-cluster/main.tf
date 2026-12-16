@@ -10,7 +10,7 @@ terraform {
 }
 
 resource "kind_cluster" "this" {
-    name = "event-arch"
+    name = "credit-lab"
     wait_for_ready = true
     kind_config {
         kind = "Cluster"

@@ -9,7 +9,7 @@ terraform {
 
 provider "kubernetes" {
     config_path = "~/.kube/config"
-    config_context = "kind-event-arch"
+    config_context = "kind-credit-lab"
 }
 
 resource "kubernetes_namespace_v1" "platform" {
@@ -39,7 +39,7 @@ resource "kubernetes_deployment_v1" "aws_emulator" {
             spec {
                 container {
                     name              = "aws-emulator"
-                    image             = "event-arch/aws-emulator:dev"
+                    image             = "credit-lab/aws-emulator:dev"
                     image_pull_policy = "Never"
                     args              = ["-a", "off"]
                 

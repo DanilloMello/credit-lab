@@ -1,3 +1,3 @@
-module github.com/danillomello/event-arch
+module github.com/danillomello/credit-lab
 
 go 1.27.4

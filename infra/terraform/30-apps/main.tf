@@ -9,7 +9,7 @@ terraform {
 
 provider "kubernetes" {
     config_path     = "~/.kube/config"
-    config_context  = "kind-event-arch"
+    config_context  = "kind-credit-lab"
 }
 
 locals {
@@ -50,7 +50,7 @@ resource "kubernetes_deployment_v1" "app" {
         spec {
           container {
             name              = each.key
-            image             = "event-arch/${each.key}:dev"
+            image             = "credit-lab/${each.key}:dev"
             image_pull_policy = "Never"
 
             port {

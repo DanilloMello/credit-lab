@@ -1,4 +1,4 @@
-package com.danillomello.eventarch.batch
+package com.danillomello.creditlab.batch
 
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
