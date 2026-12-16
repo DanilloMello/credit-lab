@@ -16,10 +16,11 @@ Goal: a clean, honest public repository before any post drives people to it.
 - [x] `agent` Agent harness: `CLAUDE.md`, hooks, skills, reviewers, slices
 - [x] `agent` Minimal CI (`go test`, `gradle test`)
 - [x] `doc` README in English and Portuguese; ADRs 001–006 in both languages
-- [ ] `agent` Untrack the kubeconfig (`infra/terraform/00-cluster/event-arch-config`) and `app/batch/target/`
+- [x] `agent` Untrack the kubeconfig (`infra/terraform/00-cluster/event-arch-config`) and `app/batch/target/`
 - [ ] `manual` Recreate the kind cluster so the old key is worthless (`down.sh` then `up.sh`)
-- [ ] `agent` Add secret scanning (gitleaks) to CI
-- [ ] `agent` Rename what still says event-arch: `go.mod` module path, Kotlin package `eventarch`, kind cluster and bucket names, GitHub repo description
+- [x] `agent` Add secret scanning (gitleaks) to CI
+- [x] `agent` Rename what still says event-arch: `go.mod` module path, Kotlin package `eventarch`, kind cluster, image and bucket names
+- [ ] `manual` Set the GitHub repo description (still "Projeto Catálogo: Event Sourcing"; agent access cannot change repo settings)
 - [ ] `manual` Update the Credit Lab entry in the CV to what exists today ("in progress: …")
 - [ ] `post` Credit inside #1: a contract's lifecycle, from eligibility to settlement (drafted; can go out now, no repo link)
 - [ ] `post` Building a credit engine in public, and what I write by hand vs with an agent (drafted; after the hygiene items)

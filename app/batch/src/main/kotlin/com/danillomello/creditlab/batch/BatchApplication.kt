@@ -1,4 +1,4 @@
-package com.danillomello.eventarch.batch
+package com.danillomello.creditlab.batch
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
