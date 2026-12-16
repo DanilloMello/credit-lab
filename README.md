@@ -247,7 +247,7 @@ Phase 0 sets up the **structure and the local infrastructure**. No domain rule r
 - **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
 - **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
 - **`up.sh`** brings everything up from scratch: cluster, images, emulator, AWS resources and the 5 services `Ready`.
-- **CI** on GitHub Actions: `go vet`, `go test` and `gradle test` on every push and pull request.
+- **CI** on GitHub Actions: `go vet`, `go test`, `gradle test` and secret scanning with gitleaks on every push and pull request.
 
 ### Layered infrastructure as code
 
@@ -301,7 +301,7 @@ The scripts are meant for Git Bash or any Linux/macOS shell. On Windows, the `.s
 ### Check
 
 ```bash
-kubectl --context kind-event-arch -n apps get pods     # 5 pods 1/1 Running
+kubectl --context kind-credit-lab -n apps get pods     # 5 pods 1/1 Running
 curl localhost:8080/health                             # api
 curl localhost:8084/actuator/health                    # batch
 curl -ks https://127.0.0.1:9297/__admin/health         # AWS Emulator
@@ -314,9 +314,9 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
 ep="--endpoint-url https://127.0.0.1:9297 --no-verify-ssl"
 
 echo "test line" > /tmp/test.txt
-aws $ep s3 cp /tmp/test.txt s3://event-arch-cargas/F1/test.txt
+aws $ep s3 cp /tmp/test.txt s3://credit-lab-loads/F1/test.txt
 
-url=$(aws $ep sqs get-queue-url --queue-name cargas-notificacoes --query QueueUrl --output text)
+url=$(aws $ep sqs get-queue-url --queue-name loads-notifications --query QueueUrl --output text)
 aws $ep sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wait-time-seconds 5
 ```
 
