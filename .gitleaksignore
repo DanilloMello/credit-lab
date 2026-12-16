@@ -1,0 +1,5 @@
+# Findings gitleaks must skip, one fingerprint per line (commit:file:rule:line).
+# The kind kubeconfig was committed in early history. Its admin key belongs to a
+# local cluster that has been recreated, so the key is worthless; the file is now untracked.
+1dfb579ed7a4c6a4dd7a20c563f770f469cb9c07:infra/terraform/00-cluster/event-arch-config:private-key:18
+d1e2b6b23f13bb44faf3239c5b72cedef98d88cb:infra/terraform/00-cluster/event-arch-config:private-key:18
