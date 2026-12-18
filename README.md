@@ -213,7 +213,7 @@ This is the heart of the project.
 | `antifraud/v1` | request(rest) → antifraud → pay(file) → notify(rest) → recover(single-installment) |
 | `direct-payment/v1` | request(file) → pay(rest) |
 
-The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated and becomes an automated test. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese).
+The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated and becomes an automated test. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese). The same expectations are exported to [`testdata/catalogue.json`](testdata/catalogue.json), the fixture shared by the Go and Kotlin tests.
 
 ### Contract lifecycle and `return_code`
 
