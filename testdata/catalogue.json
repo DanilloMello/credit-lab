@@ -1,0 +1,434 @@
+{
+ "source": "docs/catalogo-de-teste.md (translated to the ADR vocabulary: default, file, direct-payment, request, pay, recover)",
+ "registry": {
+  "request": [
+   "rest",
+   "file"
+  ],
+  "pay": [
+   "rest",
+   "file"
+  ],
+  "recover": [
+   "installments/v1",
+   "installments/v2",
+   "single-installment"
+  ],
+  "antifraud": [
+   "analysis/v1"
+  ],
+  "notify": [
+   "rest"
+  ]
+ },
+ "flows": [
+  {
+   "name": "default",
+   "version": 1,
+   "steps": [
+    {
+     "step": "request",
+     "impl": "rest"
+    },
+    {
+     "step": "pay",
+     "impl": "rest"
+    },
+    {
+     "step": "recover",
+     "impl": "installments/v1"
+    }
+   ]
+  },
+  {
+   "name": "default",
+   "version": 2,
+   "steps": [
+    {
+     "step": "request",
+     "impl": "rest"
+    },
+    {
+     "step": "pay",
+     "impl": "rest"
+    },
+    {
+     "step": "recover",
+     "impl": "installments/v2"
+    }
+   ]
+  },
+  {
+   "name": "file",
+   "version": 1,
+   "steps": [
+    {
+     "step": "request",
+     "impl": "file"
+    },
+    {
+     "step": "pay",
+     "impl": "file"
+    },
+    {
+     "step": "recover",
+     "impl": "single-installment"
+    }
+   ]
+  },
+  {
+   "name": "antifraud",
+   "version": 1,
+   "steps": [
+    {
+     "step": "request",
+     "impl": "rest"
+    },
+    {
+     "step": "antifraud",
+     "impl": "analysis/v1"
+    },
+    {
+     "step": "pay",
+     "impl": "file"
+    },
+    {
+     "step": "notify",
+     "impl": "rest"
+    },
+    {
+     "step": "recover",
+     "impl": "single-installment"
+    }
+   ]
+  },
+  {
+   "name": "direct-payment",
+   "version": 1,
+   "steps": [
+    {
+     "step": "request",
+     "impl": "file"
+    },
+    {
+     "step": "pay",
+     "impl": "rest"
+    }
+   ]
+  }
+ ],
+ "nodes": [
+  "F1",
+  "F1-P1",
+  "F1-P1-PR1",
+  "F1-P1-PR1-M1",
+  "F1-P1-PR1-M2",
+  "F1-P1-PR2",
+  "F1-P1-PR2-M1",
+  "F1-P1-PR2-M2",
+  "F1-P2",
+  "F1-P2-PR1",
+  "F1-P2-PR1-M1",
+  "F1-P2-PR1-M2",
+  "F1-P2-PR2",
+  "F1-P2-PR2-M1",
+  "F1-P2-PR2-M2",
+  "F2",
+  "F2-P1",
+  "F2-P1-PR1",
+  "F2-P1-PR1-M1",
+  "F2-P1-PR1-M2",
+  "F2-P1-PR2",
+  "F2-P1-PR2-M1",
+  "F2-P1-PR2-M2",
+  "F2-P2",
+  "F2-P2-PR1",
+  "F2-P2-PR1-M1",
+  "F2-P2-PR1-M2",
+  "F2-P2-PR2",
+  "F2-P2-PR2-M1",
+  "F2-P2-PR2-M2"
+ ],
+ "definitions": [
+  {
+   "id": "F1",
+   "flow": "default/v1",
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   }
+  },
+  {
+   "id": "F2",
+   "flow": "file/v1",
+   "load": {
+    "layout": "positional/v2",
+    "gzip": true
+   }
+  },
+  {
+   "id": "F1-P1-PR2",
+   "flow": "antifraud/v1"
+  },
+  {
+   "id": "F1-P1-PR2-M2",
+   "flow": "default/v1"
+  },
+  {
+   "id": "F1-P2",
+   "flow": "default/v2"
+  },
+  {
+   "id": "F1-P2-PR1",
+   "load": {
+    "layout": "positional/v2",
+    "gzip": false
+   }
+  },
+  {
+   "id": "F1-P2-PR1-M2",
+   "flow": "direct-payment/v1"
+  },
+  {
+   "id": "F2-P1",
+   "load": {
+    "layout": "positional/v1",
+    "gzip": true
+   }
+  },
+  {
+   "id": "F2-P1-PR2",
+   "flow": "default/v1"
+  },
+  {
+   "id": "F2-P2-PR1",
+   "flow": "antifraud/v1"
+  },
+  {
+   "id": "F2-P2-PR2-M2",
+   "flow": "file/v1",
+   "load": {
+    "layout": "positional/v2",
+    "gzip": false
+   }
+  }
+ ],
+ "effective": [
+  {
+   "id": "F1-P1-PR1-M1",
+   "flow": "default/v1",
+   "flowFrom": "F1",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F1-P1-PR1-M2",
+   "flow": "default/v1",
+   "flowFrom": "F1",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F1-P1-PR2-M1",
+   "flow": "antifraud/v1",
+   "flowFrom": "F1-P1-PR2",
+   "steps": 5,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F1-P1-PR2-M2",
+   "flow": "default/v1",
+   "flowFrom": "F1-P1-PR2-M2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F1-P2-PR1-M1",
+   "flow": "default/v2",
+   "flowFrom": "F1-P2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": false
+   },
+   "loadFrom": "F1-P2-PR1"
+  },
+  {
+   "id": "F1-P2-PR1-M2",
+   "flow": "direct-payment/v1",
+   "flowFrom": "F1-P2-PR1-M2",
+   "steps": 2,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": false
+   },
+   "loadFrom": "F1-P2-PR1"
+  },
+  {
+   "id": "F1-P2-PR2-M1",
+   "flow": "default/v2",
+   "flowFrom": "F1-P2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F1-P2-PR2-M2",
+   "flow": "default/v2",
+   "flowFrom": "F1-P2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": false
+   },
+   "loadFrom": "F1"
+  },
+  {
+   "id": "F2-P1-PR1-M1",
+   "flow": "file/v1",
+   "flowFrom": "F2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": true
+   },
+   "loadFrom": "F2-P1"
+  },
+  {
+   "id": "F2-P1-PR1-M2",
+   "flow": "file/v1",
+   "flowFrom": "F2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": true
+   },
+   "loadFrom": "F2-P1"
+  },
+  {
+   "id": "F2-P1-PR2-M1",
+   "flow": "default/v1",
+   "flowFrom": "F2-P1-PR2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": true
+   },
+   "loadFrom": "F2-P1"
+  },
+  {
+   "id": "F2-P1-PR2-M2",
+   "flow": "default/v1",
+   "flowFrom": "F2-P1-PR2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v1",
+    "gzip": true
+   },
+   "loadFrom": "F2-P1"
+  },
+  {
+   "id": "F2-P2-PR1-M1",
+   "flow": "antifraud/v1",
+   "flowFrom": "F2-P2-PR1",
+   "steps": 5,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": true
+   },
+   "loadFrom": "F2"
+  },
+  {
+   "id": "F2-P2-PR1-M2",
+   "flow": "antifraud/v1",
+   "flowFrom": "F2-P2-PR1",
+   "steps": 5,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": true
+   },
+   "loadFrom": "F2"
+  },
+  {
+   "id": "F2-P2-PR2-M1",
+   "flow": "file/v1",
+   "flowFrom": "F2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": true
+   },
+   "loadFrom": "F2"
+  },
+  {
+   "id": "F2-P2-PR2-M2",
+   "flow": "file/v1",
+   "flowFrom": "F2-P2-PR2-M2",
+   "steps": 3,
+   "load": {
+    "layout": "positional/v2",
+    "gzip": false
+   },
+   "loadFrom": "F2-P2-PR2-M2"
+  }
+ ],
+ "impact": [
+  {
+   "node": "F1",
+   "kind": "flow",
+   "affected": [
+    "F1-P1-PR1-M1",
+    "F1-P1-PR1-M2"
+   ]
+  },
+  {
+   "node": "F1",
+   "kind": "load",
+   "affected": [
+    "F1-P1-PR1-M1",
+    "F1-P1-PR1-M2",
+    "F1-P1-PR2-M1",
+    "F1-P1-PR2-M2",
+    "F1-P2-PR2-M1",
+    "F1-P2-PR2-M2"
+   ]
+  },
+  {
+   "node": "F2",
+   "kind": "flow",
+   "affected": [
+    "F2-P1-PR1-M1",
+    "F2-P1-PR1-M2",
+    "F2-P2-PR2-M1"
+   ]
+  },
+  {
+   "node": "F2",
+   "kind": "load",
+   "affected": [
+    "F2-P2-PR1-M1",
+    "F2-P2-PR1-M2",
+    "F2-P2-PR2-M1"
+   ]
+  }
+ ]
+}

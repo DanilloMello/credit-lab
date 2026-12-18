@@ -39,7 +39,7 @@ Goal: the project speaks the language of credit, and catalogue inheritance passe
 - [ ] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, Avro contract, inheritance in both)
 - [ ] `manual` Rename the catalogue package to English identifiers (`Fund`, `Program`, `ErrInvalidCode`…) and fix the typos in the error messages
 - [ ] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
-- [ ] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests
+- [x] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests (`testdata/catalogue.json`)
 - [ ] `manual` Make the Go tests read the fixture and pass for all 30 nodes
 - [ ] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
 - [ ] `post` go.mod: one module or several (drafted; only after the README stops mentioning `go.work`)

@@ -213,7 +213,7 @@ Este é o coração do projeto.
 | `antifraude/v1` | solicitar(rest) → antifraude → pagar(arquivo) → notificar(rest) → recuperar(parcela-unica) |
 | `pagamento-direto/v1` | solicitar(arquivo) → pagar(rest) |
 
-O catálogo de teste tem **30 nós** (2 fundos, 4 programas, 8 produtos e 16 modalidades) desenhados para exercitar cada caso de herança: herança pura, sobrescrita em cada nível, voltar ao valor do avô, definir igual ao pai, versões diferentes do mesmo fluxo. A configuração efetiva esperada de cada modalidade está tabelada e vira teste automatizado. Veja [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md).
+O catálogo de teste tem **30 nós** (2 fundos, 4 programas, 8 produtos e 16 modalidades) desenhados para exercitar cada caso de herança: herança pura, sobrescrita em cada nível, voltar ao valor do avô, definir igual ao pai, versões diferentes do mesmo fluxo. A configuração efetiva esperada de cada modalidade está tabelada e vira teste automatizado. Veja [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md). As mesmas expectativas estão exportadas em [`testdata/catalogue.json`](testdata/catalogue.json), a fixture compartilhada pelos testes de Go e de Kotlin.
 
 ### Ciclo de vida do contrato e `cd_retorno`
 
