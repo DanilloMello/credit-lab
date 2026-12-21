@@ -9,8 +9,9 @@ Contracts enter the system through file loads, in small and large scenarios (to 
 - The file is put in an **S3 bucket** (AWS Emulator). S3 notifies through an **SQS queue**.
 - The **key prefix** is the node's path (for example `F1/P1/...`). The **file name mask** tells the layout and treatment.
 - The **Integration** service reads the notification, identifies the node by the prefix and the layout by the mask, and **validates the file structure**. If the structure is invalid, it rejects the whole file.
-- After validating, the Integration service publishes the lightweight **`FileReceived`** message (Avro) with the load type, bucket, key, size, `etag` and configuration version. **The content never travels through Kafka** (claim check).
-- **Spring Batch** consumes `FileReceived`, resolves the effective configuration (ADR 002), pins it for the file and **reads the file from the bucket in chunks**, without loading it whole into memory. Each line becomes events in the contract's stream. Contracts that already exist are treated as duplicates.
+- After validating, the Integration service publishes the lightweight **`FileReceived`** message (Avro) with the load type, bucket, key, size, `etag` and catalogue version. **The content never travels through Kafka** (claim check).
+- **Spring Batch** consumes `FileReceived`, takes the effective configuration from the snapshot of **that catalogue version** (ADR 008), pins it for the file and **reads the file from the bucket in chunks**, without loading it whole into memory. Each line becomes events in the contract's stream. Contracts that already exist are treated as duplicates.
+- The catalogue version is a **job parameter**, so a restart after a crash uses the same configuration as the first run.
 - Load **idempotency** uses `bucket + key + etag`, because the S3 notification is delivered at least once.
 - Layouts: **positional/v1** and **positional/v2**, with or without treatment (for example gzip). Treatment happens before the layout is read.
 - Each line carries `contract_id`, `fund_id`, `program_id`, `product_id`, `modality_id` and `return_code` (the code that sets how the simulated enablers answer).

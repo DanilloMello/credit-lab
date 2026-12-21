@@ -16,6 +16,7 @@ The Event Store is the source of truth (ADR 004). We need to define how events a
 **Concurrency**
 - **Optimistic, by expected version.** The writer states the version it read from the stream and tries to write the next one. If another command wrote first, the unique constraint fails and the command is rejected (or reread and retried, depending on the case).
 - Commands that touch several streams (a fund born with program, product and modality) write all of them **in the same transaction**.
+- **Catalogue writes are serialized.** Each catalogue transaction takes one Postgres advisory lock (`pg_advisory_xact_lock`) before it appends, and holds it until commit. Catalogue events then commit in position order. Contract writes do not take the lock.
 - Each stream has a single logical writer: the API for the catalogue and Spring Batch for contracts (ADR 004).
 
 **Publishing (Outbox with CDC)**
@@ -27,7 +28,7 @@ The Event Store is the source of truth (ADR 004). We need to define how events a
 
 ## Consequences
 - Only what Postgres has committed is published.
-- The catalogue version recorded in contract events (ADR 002) is the global position of the last event read. Positions in a sequence can commit out of order, so it works as a marker of what was read, not as proof that nothing earlier was left out.
+- The catalogue version recorded in contract events (ADR 002) is the global position of the last event read. Positions in a sequence can commit out of order in general, but catalogue writes are serialized, so for the catalogue a position means **everything up to it**, and the same version always has the same content. This does not hold for contract events.
 - Two more components to run on kind: Kafka Connect with Debezium, and Postgres with logical replication.
 - Concurrency conflicts become an expected error, handled in the command.
 
@@ -35,7 +36,7 @@ The Event Store is the source of truth (ADR 004). We need to define how events a
 - **Polling the events table:** rejected, by explicit choice and because of unnecessary latency and load.
 - **Separate outbox table:** rejected, because the events table already plays that role.
 - **Publishing to Kafka straight from the application:** rejected, because it would skip the Event Store and create a dual write (ADR 004).
-- **Pessimistic lock per stream:** rejected, because contention per stream is low and optimistic locking is the norm in event sourcing.
+- **Pessimistic lock per stream:** rejected, because contention per stream is low and optimistic locking is the norm in event sourcing. The catalogue lock is a different thing: it orders commits across streams, which the expected version does not do, and the catalogue has few writes.
 
 ## To validate
 Debezium running on kind, with Postgres in logical replication (backlog SP-03).
