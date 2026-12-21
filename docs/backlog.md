@@ -50,7 +50,7 @@ Goal: the project speaks the language of credit, and catalogue inheritance passe
 
 Goal: the credit rules exist as pure functions with tests, before any database.
 
-- [ ] `agent` Create the `domain` module/package in `app/batch` with no Spring dependency, and wire it into CI
+- [x] `agent` Create the `domain` module/package in `app/batch` with no Spring dependency, and wire it into CI
 - [ ] `manual` Money type and rounding rules (no floating point)
 - [ ] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
 - [ ] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)

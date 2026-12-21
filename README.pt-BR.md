@@ -242,7 +242,7 @@ A fase 0 monta a **estrutura e a infraestrutura local**. Ainda não há regra de
 ### O que já existe
 
 - **4 serviços Go** (`api`, `bff`, `integration`, `projection`) num único módulo Go (`go.mod` na raiz), com `GET /health` em `net/http`, testes de tabela e imagens *distroless*.
-- **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`.
+- **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`. O núcleo de crédito é um módulo Gradle separado, `core`, sem Spring no classpath.
 - **Kubernetes local com kind**, com os serviços expostos por NodePort nas mapeadas para as portas 18080 a 18084 do host.
 - **AWS Emulator** (o emulador oficial da AWS) dentro do cluster, com **bucket S3, fila SQS, DLQ e notificação S3 → SQS** criados por Terraform.
 - **Spike SP-01 validado:** um arquivo que cai no bucket gera uma mensagem na fila, exatamente como na AWS real.
@@ -340,7 +340,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 | **0 · Estrutura e higiene** | 🟡 finalizando | Serviços Go, motor em Kotlin, kind, AWS Emulator, Terraform, `up`/`down`, harness do agente, CI, segredos fora do Git | Infra local reproduzível; repositório público confiável |
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
 | **2 · Mapa de domínio e catálogo** | 🟡 iniciada | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
-| **3 · Núcleo de crédito** | ⬜ | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
+| **3 · Núcleo de crédito** | 🟡 iniciada | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
 | **4 · Event Store e primeira fatia** | ⬜ | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
 | **6 · Publicação e leitura** | ⬜ | Debezium, Kafka, Avro e Schema Registry, Projection e MongoDB. **K8s:** Strimzi por Helm | Outbox por CDC sem escrita dupla; CQRS eventual |
@@ -418,6 +418,7 @@ credit-lab/
 │   ├── projection/     Go · modelo de leitura
 │   ├── internal/       Go · domínio compartilhado (catálogo)
 │   └── batch/          Kotlin · Spring Batch, o motor de fluxos
+│       └── core/       Kotlin · núcleo de crédito, sem Spring (módulo Gradle)
 ├── infra/
 │   ├── aws-emulator/   Dockerfile do AWS Emulator
 │   ├── terraform/
