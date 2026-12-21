@@ -2,11 +2,11 @@
 
 # Credit Lab
 
-**A playground to put an event-driven architecture to the test:** Event Sourcing, CQRS, Outbox via CDC and processing flows that change through configuration, with no new code.
+**A credit contract engine built as a lab:** Event Sourcing, high-volume batch, CQRS, Outbox via CDC and processing flows that change through configuration, with no new code.
 
 **English** · [Português](README.pt-BR.md)
 
-![Status](https://img.shields.io/badge/status-phase%200%20wrapping%20up-f59e0b)
+![Status](https://img.shields.io/badge/status-phases%202%2C%203%20in%20progress-f59e0b)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Batch](https://img.shields.io/badge/Spring%20Batch-Boot%204.2-6DB33F?logo=spring&logoColor=white)
@@ -26,7 +26,7 @@
 - [Components](#components)
 - [The three flows](#the-three-flows)
 - [The domain](#the-domain)
-- [Where the project stands: phase 0](#where-the-project-stands-phase-0)
+- [Where the project stands](#where-the-project-stands)
 - [How to run](#how-to-run)
 - [Roadmap](#roadmap)
 - [Architecture evolution (backlog)](#architecture-evolution-backlog)
@@ -38,15 +38,16 @@
 
 ## What it is
 
-Credit Lab is a **hierarchical contract system** built for study and as a portfolio piece. The domain is made up, but it was designed to have the problems that show up in real batch processing systems:
+Credit Lab is a **credit contract servicing engine** built for study and as a portfolio piece. The data is made up, but the design has the problems that show up in real credit and batch processing systems:
 
 - A **catalogue tree** (fund → program → product → modality) where each branch can have **different processing**: more steps, fewer steps, integrations of its own.
+- **Credit rules** as pure functions: Price and SAC schedules, late fee and default interest, delinquency buckets and a versioned eligibility policy.
 - **Contracts** that arrive through **file loads** into a bucket, in volume, and go through a flow of steps that call external systems.
 - A screen that follows everything **in real time**.
 
 The external systems (the *enablers*) are **simulated**: they wait a while and answer success or failure according to a code (`return_code`) the user picks. That makes it possible to set up any scenario, failures included, and watch how the architecture behaves.
 
-> **There is no money, interest or real business rule yet.** The focus is the architecture: how data flows, who owns what, what happens when something fails or arrives twice.
+> **What runs today:** the local infrastructure, the services answering health checks, and the catalogue inheritance as tested Go code. The credit rules are being written now, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
 
 ---
 
@@ -59,7 +60,7 @@ The project exists to test these hypotheses with running code. Each one has a de
 | **The Event Store can be the single source of truth** | Everything that decides something is read from PostgreSQL. MongoDB is derived, and Kafka is only transport. |
 | **Events can be published with no dual write and no polling** | The events table itself is the outbox; Debezium reads the transaction log (CDC) and publishes to Kafka. |
 | **A new flow needs no new code** | Flows are versioned data, inherited through the hierarchy. A branch changes its processing with registration alone. |
-| **A contract never switches flow halfway** | The flow is resolved and pinned in the `FlowStarted` event, together with the catalogue position used. |
+| **A contract never switches flow halfway** | The API resolves the flow, and the engine pins it in the `FlowStarted` event with the version of the configuration snapshot used. |
 | **Large files do not go through the broker** | *Claim check*: only the link travels through Kafka; Spring Batch reads the file from the bucket in chunks. |
 | **At-least-once delivery is safe** | Idempotent consumers (`stream_id` + `version`; `bucket` + `key` + `etag` for loads). |
 | **Go and Kotlin talk through an explicit contract** | Avro messages with Schema Registry between the Integration service (Go) and the engine (Kotlin). |
@@ -83,15 +84,15 @@ The animation walks through the three main flows. Each colour is a zone of respo
 
 | Zone | Component | Technology | Role |
 |---|---|---|---|
-| Entry | **Front end** | React (micro-frontends) | Sets up the scenario (success or failure per step), starts the flow and follows the dashboard. |
+| Entry | **Front end** | Single page served by the BFF | Sets up the scenario (success or failure per step), starts the flow and follows the dashboard. |
 | Entry | **BFF** | Go | Authentication, authorization and real-time progress over SSE. No business rules. |
-| Write | **API** | Go | Receives REST, validates and calls the Integration service. Registers the catalogue: it is the **only** writer of catalogue events. |
+| Write | **API** | Go | Receives REST, validates and calls the Integration service. Registers the catalogue: it is the **only** writer of catalogue events. Resolves inheritance and serves the **effective configuration snapshot**, in Avro, by version. |
 | Write | **Event Store** | PostgreSQL | Source of truth. One stream per aggregate, optimistic concurrency by version, events in JSON. |
-| Integration | **Integration** | Go | The front door: receives REST and positional files, validates and publishes **Avro** to Kafka. Answers `202`. |
+| Integration | **Integration** | Go | The front door: receives REST and positional files, validates and publishes **Avro** to Kafka, naming the catalogue version to process with. Answers `202`. |
 | Integration | **Bucket + queue** | S3 + SQS (AWS Emulator) | The file lands in the bucket and S3 notifies through a queue, with a DLQ after 3 attempts. |
 | Messaging | **Kafka + Schema Registry** | Kafka, Avro | Transport. Never the origin of a fact. |
 | Messaging | **Debezium** | Kafka Connect, CDC | Reads the Postgres transaction log and publishes the events, keyed by `stream_id`. |
-| Processing | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | The **flow engine**: resolves and pins the flow through inheritance, calls the enablers and writes the contract events. |
+| Processing | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | The **flow engine**: fetches the snapshot version the message names, decides eligibility, pins the flow, calls the enablers and writes the contract events. It never resolves inheritance. |
 | Processing | **Enablers** | simulated (REST and file) | The external systems. They answer according to the step's position in `return_code`. |
 | Read | **Projection** | Go | Consumes the events and builds the read model, including each node's effective configuration. |
 | Read | **MongoDB** | MongoDB | Read model for the screens. Shows, never decides. |
@@ -116,8 +117,8 @@ sequenceDiagram
     participant K as Kafka
     participant P as Projection (Go)
     participant M as MongoDB
-    U->>API: RegisterFund (with flow and load)
-    API->>API: validates minimal birth, codes and existing flow
+    U->>API: RegisterFund (with flow, load and eligibility policy)
+    API->>API: validates minimal birth, codes, and that flow and policy exist
     API->>ES: FundRegistered, ProgramRegistered,<br/>ProductRegistered, ModalityRegistered (1 transaction)
     ES-->>DBZ: transaction log (WAL)
     DBZ->>K: catalogue events (key = stream_id)
@@ -144,10 +145,13 @@ sequenceDiagram
     F->>B: start flow (contracts + return_code)
     B->>API: REST (authenticated)
     API->>I: REST
-    I->>K: Avro message
+    I->>API: latest catalogue version?
+    I->>K: Avro message (with the catalogue version)
     I-->>API: 202 Accepted
     K->>SB: consumes
-    SB->>ES: FlowStarted (flow resolved through inheritance and pinned)
+    SB->>API: snapshot of that version (cached)
+    SB->>ES: ContractApproved (or ContractRejected, and it stops here)
+    SB->>ES: FlowStarted (flow pinned from the snapshot)
     loop each step of the flow
         SB->>E: calls the step's enabler
         E-->>SB: success or failure (return_code position)
@@ -156,7 +160,7 @@ sequenceDiagram
         R-->>B: reads the stream
         B-->>F: SSE
     end
-    SB->>ES: ContractSettled (if every step succeeded)
+    Note over SB,ES: booking creates the installments (ContractBooked) and the contract is active.<br/>ContractSettled comes when the last installment is paid
     Note over ES,F: Debezium → Kafka → Projection → MongoDB updates the dashboard
 ```
 </details>
@@ -176,7 +180,7 @@ sequenceDiagram
     S3->>Q: ObjectCreated (F1/P1/... + layout mask)
     Q->>I: notification (at least once)
     I->>I: node by prefix, layout by mask, validates structure
-    I->>K: FileReceived (only bucket, key, size and etag)
+    I->>K: FileReceived (only bucket, key, size, etag and catalogue version)
     K->>SB: consumes
     SB->>S3: reads the file in chunks
     SB->>ES: ContractLoaded per line (duplicates ignored)
@@ -199,7 +203,10 @@ This is the heart of the project.
 - The engine knows a **step registry** in code: `funding-request`, `disbursement`, `booking`, `antifraud` and `notify`, each with its implementations (`rest`, `file`, `installments/v1`...).
 - A **flow** is an **ordered, versioned and immutable** list of those steps. Changing a flow means registering a new version.
 - Each node **points to a flow** or **inherits** its parent's. The fund always defines one, and it is the default for everything below it.
+- **The inheritance rule exists once, in Go.** The API resolves the effective configuration of every modality and serves it as a versioned snapshot; the Kotlin engine fetches it over REST, by version, and caches it ([ADR 008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md)).
 - The flow is **pinned when** the contract's flow starts. If the node changes later, contracts already started do not.
+- **Eligibility** is decided before the flow starts, by a versioned policy registered as data and inherited like the flow. Approvals and rejections are both recorded, with the facts evaluated ([ADR 007](docs/adr/007-credit-domain-map.md)).
+- The code still uses the earlier step names (`request`, `pay`, `recover`) in the test fixture; renaming them is in the backlog. The animations also show the earlier names.
 
 <p align="center">
   <img src="docs/assets/heranca-e-execucao.svg" alt="Animation: modality M1 inherits antifraude/v1 from its product and fails at antifraud with return code 01000; M2 defines padrao/v1 and settles with 000" width="100%">
@@ -213,7 +220,7 @@ This is the heart of the project.
 | `antifraud/v1` | funding-request(rest) → antifraud → disbursement(file) → notify(rest) → booking(single-installment) |
 | `direct-payment/v1` | funding-request(file) → disbursement(rest) |
 
-The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated and becomes an automated test. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese). The same expectations are exported to [`testdata/catalogue.json`](testdata/catalogue.json), the fixture shared by the Go and Kotlin tests.
+The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated, and the Go tests check all 30 nodes against it. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese). The same expectations are exported to [`testdata/catalogue.json`](testdata/catalogue.json), the fixture the Go tests read and the engine's tests can reuse as sample snapshot content.
 
 ### Contract lifecycle and `return_code`
 
@@ -223,31 +230,36 @@ stateDiagram-v2
     state "In progress (step X)" as InProgress
     state "Failed at step X" as Failed
     [*] --> Loaded: file load
-    Loaded --> InProgress: FlowStarted
+    Loaded --> Rejected: ContractRejected
+    Loaded --> InProgress: ContractApproved, FlowStarted
     InProgress --> InProgress: StepCompleted (next step)
     InProgress --> Failed: StepFailed
-    InProgress --> Settled: every step succeeded
+    InProgress --> Active: every step succeeded
+    InProgress --> Settled: every step succeeded, flow with no booking
+    Active --> Settled: last installment paid
+    Rejected --> [*]
     Failed --> [*]
     Settled --> [*]
 ```
 
-`return_code` has **one position per step** of the flow: `0` is success and `1` is failure. The first failure stops the flow. In `antifraud/v1`, `01000` fails at antifraud; in `default/v1`, `000` settles the contract. The simulated texts and timings of each enabler are in [`docs/enablers-simulados.md`](docs/enablers-simulados.md) (Portuguese).
+`return_code` has **one position per step** of the flow: `0` is success and `1` is failure. The first failure stops the flow. In `antifraud/v1`, `01000` fails at antifraud; in `default/v1`, `000` leaves the contract active, with its installments to pay. The simulated texts and timings of each enabler are in [`docs/enablers-simulados.md`](docs/enablers-simulados.md) (Portuguese).
 
 ---
 
-## Where the project stands: phase 0
+## Where the project stands
 
-Phase 0 sets up the **structure and the local infrastructure**. No domain rule runs yet, but everything the next phases need is up, and reproducible with one command.
+The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is in progress: its module exists and the rules are being written. No event is stored yet; the Event Store arrives in phase 4. Status per phase is in the [roadmap](#roadmap).
 
 ### What exists
 
 - **4 Go services** (`api`, `bff`, `integration`, `projection`) in a single Go module (`go.mod` at the root), with `GET /health` on `net/http`, table-driven tests and *distroless* images.
-- **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`. The credit core is a separate Gradle module, `core`, with no Spring on its classpath.
+- **Catalogue domain in Go** (`app/internal/catalogue`): the four levels, versioned and immutable flows, and the effective configuration of each node with the origin of each value, tested against the 30-node fixture.
+- **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`. The credit core is a separate Gradle module, `core`, with no Spring on its classpath, still without rules.
 - **Local Kubernetes with kind**, with the services exposed through NodePorts mapped to host ports 18080 to 18084.
 - **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
 - **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
 - **`up.sh`** brings everything up from scratch: cluster, images, emulator, AWS resources and the 5 services `Ready`.
-- **CI** on GitHub Actions: `go vet`, `go test`, `gradle test` and secret scanning with gitleaks on every push and pull request.
+- **CI** on GitHub Actions: `go vet`, `go test`, `gradle test` and secret scanning with gitleaks on every pull request and on every push to `master`. After each merge, a job brings the derived parts of this README up to date.
 
 ### Layered infrastructure as code
 
@@ -337,10 +349,10 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 
 | Phase | Status | What goes in | What it proves |
 |---|:---:|---|---|
-| **0 · Structure and hygiene** | 🟡 wrapping up | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
+| **0 · Structure and hygiene** | ✅ done | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
-| **2 · Domain map and catalogue** | 🟡 started | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
-| **3 · Credit core** | 🟡 started | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
+| **2 · Domain map and catalogue** | 🟡 6/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
+| **3 · Credit core** | 🟡 1/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
 | **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
 | **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
@@ -375,9 +387,9 @@ Secrets stay out of the code at every stage. EKS only comes in with a set budget
 |---|---|
 | **Flow engine** | Branching and parallel steps (DT-21); step retry (DT-04); comparison with off-the-shelf engines such as Temporal, Camunda and Conductor (DT-18) |
 | **Managed cloud** | A version with EventBridge and Step Functions instead of Kafka and Spring Batch, in a separate repository, comparing the trade-offs (DT-18) |
-| **Data and volume** | Event Store snapshots (DT-08); hot and cold history (DT-09); 2 GB file loads with partitioned processing (DT-10); configuration cache in Redis only if metrics ask for it (DT-11) |
-| **Input quality** | Line-by-line validation with quarantine (DT-01); resuming a load that failed halfway (DT-05); webhook as external input (DT-03) |
-| **Operations** | Observability with metrics, traces and logs (DT-13); RAG over the system (DT-14); BFF security (DT-15) |
+| **Data and volume** | Event Store snapshots (DT-08); hot and cold history (DT-09); configuration cache in Redis only if metrics ask for it (DT-11) |
+| **External input** | Webhook as external input (DT-03) |
+| **Operations** | RAG over the system (DT-14); BFF security (DT-15) |
 | **Real AWS** | IAM lab with S3 and SQS (DT-16); certifications (DT-17) |
 
 ### Pending technical validations
@@ -429,6 +441,7 @@ credit-lab/
 │   │   ├── 20-aws/       bucket, queues, DLQ, notification
 │   │   └── 30-apps/      apps namespace + 5 services
 │   └── scripts/        up.sh and down.sh
+├── testdata/           catalogue.json, the 30-node fixture
 ├── docs/
 │   ├── adr/                  architecture decisions (EN, with pt-br/)
 │   ├── backlog.md            the step-by-step plan, phase by phase
@@ -439,7 +452,7 @@ credit-lab/
 │   ├── enablers-simulados.md steps, return_code, states and texts (PT)
 │   ├── backlog-futuro.md     what was left for later and when to pick it up (PT)
 │   └── assets/               this README's animations
-├── scripts/            check.sh, slice.sh and backlog.sh
+├── scripts/            check.sh, slice.sh, backlog.sh and readme.sh
 ├── .claude/            agent harness: hooks, skills, reviewers
 ├── CLAUDE.md           rules for the coding agent
 └── go.mod
@@ -453,7 +466,7 @@ credit-lab/
 - **Document before coding.** The domain was modelled (test catalogue, enablers, ADRs) before the first business rule.
 - **By hand what I must defend on a whiteboard, with an agent for the rest.** The domain core (paths listed in [`.claude/manual-paths`](.claude/manual-paths)) is written by hand, tests first. Infra, wiring between services, handlers and screens are written with Claude Code and reviewed. Agent commits carry `Co-Authored-By`. The harness lives in [`CLAUDE.md`](CLAUDE.md) and [`.claude/`](.claude).
 - **Idiomatic Go first.** Standard library before external dependencies; Clean Architecture and DDD only where they do not fight Go.
-- **English in the code, bilingual docs.** Code, identifiers, commits and PRs are in English. ADRs and this README have Portuguese copies, and every PR updates the README in both languages.
+- **English in the code, bilingual docs.** Code, identifiers, commits and PRs are in English. ADRs and this README have Portuguese copies, and every PR updates the README in both languages. After a merge to `master`, `scripts/readme.sh sync` rewrites the roadmap status, the ADR table and the version badges from the repository itself.
 - **Problems become documentation.** Every real error in a slice goes into its notes, with symptom, cause and fix.
 
 ---
