@@ -18,13 +18,13 @@ Goal: a clean, honest public repository before any post drives people to it.
 - [x] `doc` README in English and Portuguese; ADRs 001–006 in both languages
 - [x] `agent` Untrack the kubeconfig (`infra/terraform/00-cluster/event-arch-config`) and `app/batch/target/`
 - [x] `agent` Move host ports to 18080+ with a configurable offset (Windows reserves 8080), and make `up.sh` say when Docker is not responding
-- [ ] `manual` Recreate the kind cluster so the old key is worthless (`down.sh` then `up.sh`)
+- [x] `manual` Recreate the kind cluster so the old key is worthless (`down.sh` then `up.sh`)
 - [x] `agent` Add secret scanning (gitleaks) to CI
 - [x] `agent` Rename what still says event-arch: `go.mod` module path, Kotlin package `eventarch`, kind cluster, image and bucket names
-- [ ] `manual` Set the GitHub repo description (still "Projeto Catálogo: Event Sourcing"; agent access cannot change repo settings)
-- [ ] `manual` Update the Credit Lab entry in the CV to what exists today ("in progress: …")
-- [ ] `post` Credit inside #1: a contract's lifecycle, from eligibility to settlement (drafted; can go out now, no repo link)
-- [ ] `post` Building a credit engine in public, and what I write by hand vs with an agent (drafted; after the hygiene items)
+- [x] `manual` Set the GitHub repo description (still "Projeto Catálogo: Event Sourcing"; agent access cannot change repo settings)
+- [x] `manual` Update the Credit Lab entry in the CV to what exists today ("in progress: …")
+- [x] `post` Credit inside #1: a contract's lifecycle, from eligibility to settlement (drafted; can go out now, no repo link)
+- [x] `post` Building a credit engine in public, and what I write by hand vs with an agent (drafted; after the hygiene items)
 
 ## Phase 1 · Documentation
 
@@ -36,11 +36,11 @@ Goal: a clean, honest public repository before any post drives people to it.
 Goal: the project speaks the language of credit, and catalogue inheritance passes the 30-node test catalogue.
 
 - [ ] `adr` ADR 007 · Credit domain map: fund/program → funding source and credit program; `request` → funding request; `pay` → disbursement; `recover` → servicing (installments, delinquency, payoff, settlement); add eligibility
-- [ ] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, Avro contract, inheritance in both)
+- [x] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, versioned Avro snapshot of the effective configuration)
 - [x] `agent` Rename the catalogue package to English identifiers (`Fund`, `Program`, `ErrInvalidCode`…) and fix the typos in the error messages
-- [ ] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
+- [x] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
 - [x] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests (`testdata/catalogue.json`)
-- [ ] `manual` Make the Go tests read the fixture and pass for all 30 nodes
+- [x] `manual` Make the Go tests read the fixture and pass for all 30 nodes
 - [ ] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
 - [ ] `post` go.mod: one module or several (drafted; only after the README stops mentioning `go.work`)
 - [ ] `post` Inherited configuration: a new product with no new code (ADR 002, with the existing animation)

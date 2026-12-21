@@ -12,7 +12,7 @@ We need to define who does what among the front end, the BFF, the API, the Integ
 - **BFF (Go):** authentication, authorization and progress delivery over SSE. No business rules.
 - **API (Go):** receives from the front end, over REST, the request that starts the contracts' flow, validates it and calls the Integration service **over REST**. Serves reads and registers the catalogue (ADR 003). It is the only writer of catalogue events.
 - **Integration (Go):** the front door. Receives REST (including the API's call) and positional files (ADR 005), validates the format, **converts to Avro messages** and publishes to Kafka. Answers `202` to the API after publishing, without waiting for processing.
-- **Spring Batch (Kotlin, on JVM 25):** the **flow engine**. Consumes the messages, resolves and pins the contract's flow through inheritance (ADR 002), runs the steps in order calling the simulated enablers and **writes the contract events** to the Event Store. It is the only writer of contract events. Publishes progress to a Redis Stream.
+- **Spring Batch (Kotlin, on JVM 25):** the **flow engine**. Consumes the messages and the versioned snapshot of effective configuration that the API publishes (ADR 008), pins the contract's flow from it (ADR 002), runs the steps in order calling the simulated enablers and **writes the contract events** to the Event Store. It is the only writer of contract events. Publishes progress to a Redis Stream.
 - **Projection (Go):** consumes the events and builds the read model in MongoDB. It is the only writer to MongoDB.
 
 **Formats**
