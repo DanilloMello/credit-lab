@@ -3,25 +3,31 @@
 **Status:** proposto
 
 ## Contexto
-O sistema tem dois tipos de trabalho. Os serviços de borda (API, BFF, Integração e Projeção) recebem chamadas REST, transmitem progresso por SSE e movem mensagens entre o Kafka e o MongoDB: pequenos, sem estado e limitados por I/O. O motor executa o fluxo de um contrato e processa arquivos de retorno de pagamento de 1 a 2 GB em blocos, com retomada depois de uma queda: longo, com estado e pesado em memória. O ADR 004 já colocou o primeiro grupo em Go e o motor em Kotlin na JVM, mas nunca registrou por quê, nem o que custa ter duas linguagens.
+O sistema tem dois tipos de trabalho. Os serviços de borda (API, BFF, Integração e Projeção) recebem chamadas REST, transmitem progresso por SSE e movem mensagens entre o Kafka e o MongoDB: pequenos, sem estado e limitados por I/O. O motor executa o fluxo de um contrato e processa arquivos de retorno de pagamento de 1 a 2 GB em blocos, com retomada depois de uma queda: longo, com estado e pesado em memória. O ADR 004 já colocou o primeiro grupo em Go e o motor em Kotlin na JVM, mas nunca registrou por quê, o que custa ter duas linguagens, nem de que lado a herança do catálogo é resolvida. O ADR 002 deixou isso para o motor, o que significaria a mesma regra escrita em Go e em Kotlin.
 
 ## Decisão
 - **Go para os quatro serviços de borda** (`app/api`, `app/bff`, `app/integration`, `app/projection`): binários pequenos, partida rápida, pouca memória e a biblioteca padrão para HTTP, JSON e SSE.
 - **Kotlin na JVM (Java 25) com Spring Batch para o motor** (`app/batch`): leitura em blocos, particionamento, retomada do último bloco confirmado e repositório de jobs vêm com o framework. O núcleo de crédito é Kotlin puro, sem Spring, em funções puras.
-- **O contrato entre os dois é Avro com Schema Registry** (ADR 004). Nenhum lado lê o código nem o banco do outro.
-- **A regra de herança existe nas duas linguagens.** O motor resolve a configuração efetiva quando o fluxo de um contrato começa (ADR 002), e o Go a calcula para o modelo de leitura que as telas mostram. As duas são conferidas contra os mesmos resultados esperados, em `testdata/catalogue.json`. Uma mudança na regra é feita nos dois lugares no mesmo pull request.
+- **A regra de herança vive só em Go, no serviço dono do catálogo (a API).** Ela resolve a **configuração efetiva** de cada modalidade: o fluxo com suas etapas, a carga e a referência da política de elegibilidade (ADR 007), cada uma com o nó de onde vem.
+- **A API publica o resultado como um snapshot versionado em Avro**, e o motor só o consome. O motor nunca lê os eventos do catálogo e nunca resolve herança. A **versão** do snapshot é a posição global do último evento do catálogo que ele inclui (ADR 006), um marcador do que foi lido e não uma prova de que nada anterior ficou de fora.
+- **O motor fixa a versão do snapshot no `FlowStarted`**, junto com a modalidade, o nome e a versão do fluxo e as etapas (ADR 002). Um contrato mantém a configuração com que começou, qualquer que seja o catálogo depois.
+- **Como viaja:** em Avro com Schema Registry (ADR 004). Até o Kafka chegar na fase 6, a API e o motor conversam por REST (fase 4) e o motor busca o snapshot na API. Se o snapshot é uma mensagem por modalidade ou o catálogo inteiro, isso se decide na fase 6.
+- **O snapshot em Avro é um contrato com versão e regra de compatibilidade próprias.** Só mudanças compatíveis passam sem uma versão nova do esquema.
+- A fixture compartilhada `testdata/catalogue.json` continua. Os testes em Go provam a herança contra ela, e os testes do motor podem ler a configuração efetiva esperada como conteúdo de exemplo de snapshot.
 - **Um escritor por agregado continua.** A API escreve o catálogo, o motor escreve os contratos e a Projeção escreve o MongoDB, cada um na sua linguagem.
 
 ## Consequências
 - Cada parte usa a ferramenta que combina com ela: o motor ganha retomada e blocos sem escrevê-los, e as bordas ficam leves.
-- A fixture compartilhada transforma a regra duplicada em um teste que falha quando as duas implementações divergem.
-- Custo: duas linguagens, duas cadeias de ferramentas e dois jobs de CI, e quem escreve precisa ser produtivo nas duas.
-- Custo: a lógica de herança é escrita duas vezes, e a fixture só protege os casos que ela contém.
-- Custo: o esquema Avro precisa ser gerado e mantido em sincronia para Go e para Kotlin, e uma mudança incompatível quebra um dos lados em tempo de execução se a checagem de compatibilidade do Schema Registry não a pegar.
-- Custo: o motor na JVM usa mais memória e parte mais devagar que um serviço em Go, então os limites do contêiner e as opções da JVM pedem cuidado (fase 5).
+- **A regra de herança existe uma vez só.** Não há segunda implementação para manter em sincronia, e a resposta mostrada nas telas (a Projeção, com o mesmo código Go) e a resposta usada para processar são a mesma.
+- O resultado chega pronto para o lote, então iniciar um contrato é uma consulta e não uma subida pela hierarquia.
+- Custo: **o snapshot é um contrato Avro versionado** entre Go e Kotlin, que precisa ser desenhado, evoluído e testado, e uma mudança incompatível quebra o motor em tempo de execução se a checagem de compatibilidade do Schema Registry não a pegar.
+- Custo: o motor depende de um snapshot ter chegado até ele. Precisa de uma regra para começar sem nenhum e para trabalhar com o último que tem quando a API está fora.
+- Custo: o ADR 002 dizia que o processamento resolve a herança a partir do Event Store. Este ADR substitui esse item, e a linha do ADR 004 que diz que o motor resolve o fluxo pela herança mudaria junto. O motor deixa de ler o catálogo, então só pode estar tão atualizado quanto o último snapshot publicado.
+- Custo: duas linguagens, duas cadeias de ferramentas e dois jobs de CI, e quem escreve precisa ser produtivo nas duas. O motor na JVM também usa mais memória e parte mais devagar que um serviço em Go (fase 5).
 
 ## Alternativas consideradas
-- **Tudo em Go:** uma linguagem e uma cópia da regra de herança. Rejeitada porque blocos, particionamento e retomada teriam que ser escritos e testados à mão, e essas são as partes mais difíceis do lote.
+- **O motor resolve a herança sozinho, lendo o catálogo do Event Store (o ADR 002 original):** o motor fica independente da API em tempo de execução e lê a fonte da verdade. Rejeitada porque a mesma regra existiria em Go e em Kotlin, e a fixture compartilhada só protege os casos que ela contém.
+- **O motor pede a configuração efetiva à API a cada início de contrato:** uma regra só, sem snapshot. Rejeitada porque acrescenta uma chamada síncrona a cada início de contrato e faz o motor falhar quando a API está fora.
+- **Compartilhar a regra por código gerado ou WebAssembly:** uma única implementação. Rejeitada por ser maquinário demais para uma regra de algumas dezenas de linhas, quando o snapshot já dá uma implementação só.
+- **Tudo em Go:** uma linguagem e uma cópia da regra. Rejeitada porque blocos, particionamento e retomada teriam que ser escritos e testados à mão, e essas são as partes mais difíceis do lote.
 - **Tudo em Kotlin na JVM:** uma linguagem e uma cópia da regra. Rejeitada porque os serviços de borda carregariam o custo de memória e de partida da JVM para pouco trabalho, e o laboratório também existe para praticar Go nesse tipo de serviço.
-- **Bordas em Go, com o motor pedindo a configuração efetiva à API:** elimina a regra duplicada. Rejeitada porque o ADR 002 diz que o processamento lê o catálogo do Event Store e resolve em memória, e uma chamada à API criaria uma dependência em tempo de execução a cada início de contrato.
-- **Compartilhar a regra por código gerado ou WebAssembly:** uma única implementação. Rejeitada por ser maquinário demais para uma regra de algumas dezenas de linhas que uma fixture compartilhada já consegue vigiar.

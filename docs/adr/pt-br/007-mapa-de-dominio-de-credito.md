@@ -16,7 +16,7 @@ O projeto nasceu como um laboratório de arquitetura de eventos, então as palav
 | `recover` | `servicing` | parcelas, inadimplência, quitação e liquidação |
 
 - `antifraud` e `notify` mantêm os nomes. A liquidação continua não sendo uma etapa (ADR 002).
-- **Elegibilidade é adicionada.** É uma **política versionada**, herdada pela hierarquia como o fluxo e a carga, avaliada antes do pedido de recursos. O resultado é *elegível* ou *rejeitado com motivos*, e fica registrado nos eventos do contrato. Isso estende o ADR 002: o nó ganha uma terceira configuração herdável, com as mesmas regras (o fundo define, um nó abaixo sobrescreve, definir o mesmo valor do pai não é herdar).
+- **Elegibilidade é adicionada.** É uma **política versionada**, herdada pela hierarquia como o fluxo e a carga, avaliada antes do pedido de recursos. O resultado é *elegível* ou *rejeitado com motivos*, e fica registrado nos eventos do contrato. A política em si é código no núcleo de crédito do motor; o catálogo guarda só uma **referência a ela (nome e versão)**, como faz com o fluxo. A API resolve a referência herdada e a envia no snapshot de configuração efetiva (ADR 008), e o motor avalia a política. Isso estende o ADR 002: o nó ganha uma terceira configuração herdável, com as mesmas regras (o fundo define, um nó abaixo sobrescreve, definir o mesmo valor do pai não é herdar).
 - Os eventos continuam no passado, em inglês (`FlowStarted`, `InstallmentPaid`, `ContractRejected`).
 - **Onde vale:** o código novo usa os nomes novos a partir deste ADR. A fixture do catálogo de teste, o registro de etapas, o ADR 002 e os enablers simulados são atualizados na mesma mudança que aceitar este ADR.
 

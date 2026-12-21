@@ -16,7 +16,7 @@ The project started as an event-architecture lab, so its process words are gener
 | `recover` | `servicing` | installments, delinquency, payoff and settlement |
 
 - `antifraud` and `notify` keep their names. Settlement is still not a step (ADR 002).
-- **Eligibility is added.** It is a **versioned policy**, inherited through the hierarchy like the flow and the load, evaluated before the funding request. Its result is either *eligible* or *rejected with reasons*, and it is recorded in the contract events. This extends ADR 002: a node gets a third inheritable setting, with the same rules (the fund defines it, a node below overrides it, defining the same value as the parent is not inheriting).
+- **Eligibility is added.** It is a **versioned policy**, inherited through the hierarchy like the flow and the load, evaluated before the funding request. Its result is either *eligible* or *rejected with reasons*, and it is recorded in the contract events. The policy itself is code in the engine's credit core; the catalogue holds only a **reference to it (name and version)**, as it does for a flow. The API resolves the inherited reference and sends it in the effective configuration snapshot (ADR 008), and the engine evaluates the policy. This extends ADR 002: a node gets a third inheritable setting, with the same rules (the fund defines it, a node below overrides it, defining the same value as the parent is not inheriting).
 - Events stay in the past tense in English (`FlowStarted`, `InstallmentPaid`, `ContractRejected`).
 - **Where it applies:** new code uses the new names from this ADR on. The test catalogue fixture, the step registry, ADR 002 and the simulated enablers are updated in the same change that accepts this ADR.
 

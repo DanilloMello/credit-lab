@@ -1,6 +1,6 @@
 # ADR 002 · Dynamic flows and configuration inheritance
 
-**Status:** accepted
+**Status:** accepted. The bullet on how processing reads the catalogue is superseded in part by ADR 008 (proposed).
 
 ## Context
 Each branch of the hierarchy (fund, program, product, modality) may need different processing: not only variations of the same steps, but steps and enablers that other branches do not have. A new node must start working with registration alone, no new code, inheriting what its parent defined.
@@ -27,7 +27,7 @@ Each branch of the hierarchy (fund, program, product, modality) may need differe
 **Pinning on the contract**
 - The flow is resolved and **pinned when the contract's flow starts**, and recorded in the `FlowStarted` event with name, version, steps and the catalogue position used. A contract never changes flow halfway.
 - The load is resolved and pinned when each file arrives.
-- Processing **reads the catalogue from the Event Store**, the source of truth, and resolves inheritance in memory. MongoDB stores the effective configuration, with the origin of each value, for display only.
+- Processing **reads the catalogue from the Event Store**, the source of truth, and resolves inheritance in memory (ADR 008 proposes that the API resolves it and the engine consumes a versioned snapshot instead). MongoDB stores the effective configuration, with the origin of each value, for display only.
 
 ## Consequences
 - A branch can have completely different processing (more steps, fewer steps, its own enablers) with registration alone.
