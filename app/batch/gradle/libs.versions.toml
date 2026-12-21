@@ -2,6 +2,10 @@
 kotlin= "2.4.21"
 spring-boot= "4.2.0"
 spring-dependency-management= "1.1.7"
+junit= "6.1.3"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref= "junit" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref= "kotlin" }
