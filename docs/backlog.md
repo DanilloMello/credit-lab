@@ -54,7 +54,7 @@ Goal: the credit rules exist as pure functions with tests, before any database.
 - [ ] `manual` Money type and rounding rules (no floating point)
 - [ ] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
 - [ ] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)
-- [ ] `manual` Versioned eligibility policy, inherited through the hierarchy, with rejection reasons
+- [ ] `manual` Versioned eligibility policy, received already resolved from the catalogue (Go resolves inheritance), with rejection reasons
 - [ ] `manual` Contract state as a fold of events; sealed classes for results
 - [ ] `agent` Run `domain-reviewer` on the module and record the answers in the slice
 - [ ] `post` Price vs SAC in a few lines of Kotlin: credit as a pure function
