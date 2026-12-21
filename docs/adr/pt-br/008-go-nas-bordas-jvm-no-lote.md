@@ -1,6 +1,6 @@
 # ADR 008 · Go nas bordas, JVM para o motor de lote
 
-**Status:** proposto
+**Status:** aceito
 
 ## Contexto
 O sistema tem dois tipos de trabalho. Os serviços de borda (API, BFF, Integração e Projeção) recebem chamadas REST, transmitem progresso por SSE e movem mensagens entre o Kafka e o MongoDB: pequenos, sem estado e limitados por I/O. O motor executa o fluxo de um contrato e processa arquivos de retorno de pagamento de 1 a 2 GB em blocos, com retomada depois de uma queda: longo, com estado e pesado em memória. O ADR 004 já colocou o primeiro grupo em Go e o motor em Kotlin na JVM, mas nunca registrou por quê, o que custa ter duas linguagens, nem de que lado a herança do catálogo é resolvida. O ADR 002 deixou isso para o motor, o que significaria a mesma regra escrita em Go e em Kotlin.

@@ -12,7 +12,7 @@
 - **BFF (Go):** autenticação, autorização e entrega do progresso por SSE. Sem regra de negócio.
 - **API (Go):** recebe do front, por REST, a requisição que inicia o fluxo dos contratos, valida e chama a Integração **por REST**. Atende as leituras e cadastra o catálogo (ADR 003). É a única que grava os eventos do catálogo.
 - **Integração (Go):** a porta de entrada. Recebe REST (inclusive a chamada da API) e arquivos posicionais (ADR 005), valida o formato, **converte para mensagens Avro** e publica no Kafka. Responde `202` à API depois de publicar, sem esperar o processamento.
-- **Spring Batch (Kotlin, na JVM 25):** é o **motor de fluxos**: consome as mensagens, resolve e fixa o fluxo do contrato pela herança (ADR 002), executa as etapas em ordem chamando os enablers simulados e **grava os eventos do contrato** no Event Store. É o único que grava eventos de contrato. Publica o progresso no Redis Stream.
+- **Spring Batch (Kotlin, na JVM 25):** é o **motor de fluxos**: consome as mensagens e o snapshot versionado de configuração efetiva que a API publica (ADR 008), fixa o fluxo do contrato a partir dele (ADR 002), executa as etapas em ordem chamando os enablers simulados e **grava os eventos do contrato** no Event Store. É o único que grava eventos de contrato. Publica o progresso no Redis Stream.
 - **Projection (Go):** consome os eventos e monta o modelo de leitura no MongoDB. É a única que escreve no MongoDB.
 
 **Formatos**

@@ -1,6 +1,6 @@
 # ADR 002 · Fluxos dinâmicos e herança de configuração
 
-**Status:** aceito. O item sobre como o processamento lê o catálogo é substituído em parte pelo ADR 008 (proposto).
+**Status:** aceito. O item sobre como o processamento lê o catálogo é substituído em parte pelo ADR 008.
 
 ## Contexto
 Cada ramo da hierarquia (fundo, programa, produto, modalidade) pode precisar de um processamento diferente: não só variações das mesmas etapas, mas etapas e enablers que outros ramos não têm. Um nó novo deve começar a funcionar apenas com um cadastro, sem código novo, herdando o que o pai definiu.
@@ -27,7 +27,7 @@ Cada ramo da hierarquia (fundo, programa, produto, modalidade) pode precisar de 
 **Fixação no contrato**
 - O fluxo é resolvido e **fixado no início do fluxo do contrato** e registrado no evento `FluxoIniciado`, com nome, versão, etapas e a posição do catálogo usada. Um contrato nunca muda de fluxo no meio.
 - A carga é resolvida e fixada na chegada de cada arquivo.
-- O processamento **lê o catálogo do Event Store**, a fonte da verdade, e resolve a herança em memória (o ADR 008 propõe que a API a resolva e que o motor consuma um snapshot versionado). O MongoDB guarda a configuração efetiva, com a origem de cada valor, só para exibição.
+- O processamento **lê o catálogo do Event Store**, a fonte da verdade, e resolve a herança em memória (substituído pelo ADR 008: a API a resolve e o motor consome um snapshot versionado). O MongoDB guarda a configuração efetiva, com a origem de cada valor, só para exibição.
 
 ## Consequências
 - Um ramo pode ter um processamento completamente diferente (mais etapas, menos etapas, enablers próprios) só com cadastro.

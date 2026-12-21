@@ -36,7 +36,7 @@ Goal: a clean, honest public repository before any post drives people to it.
 Goal: the project speaks the language of credit, and catalogue inheritance passes the 30-node test catalogue.
 
 - [ ] `adr` ADR 007 · Credit domain map: fund/program → funding source and credit program; `request` → funding request; `pay` → disbursement; `recover` → servicing (installments, delinquency, payoff, settlement); add eligibility
-- [ ] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, versioned Avro snapshot of the effective configuration)
+- [x] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, versioned Avro snapshot of the effective configuration)
 - [x] `agent` Rename the catalogue package to English identifiers (`Fund`, `Program`, `ErrInvalidCode`…) and fix the typos in the error messages
 - [x] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
 - [x] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests (`testdata/catalogue.json`)

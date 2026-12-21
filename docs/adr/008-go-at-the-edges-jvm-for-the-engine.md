@@ -1,6 +1,6 @@
 # ADR 008 · Go at the edges, JVM for the batch engine
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 The system has two kinds of work. The edge services (API, BFF, Integration and Projection) receive REST calls, stream progress over SSE and move messages between Kafka and MongoDB: small, stateless and I/O bound. The engine runs a contract's flow and processes payment return files of 1 to 2 GB in chunks, with restart after a crash: long, stateful and heavy on memory. ADR 004 already placed the first group in Go and the engine in Kotlin on the JVM, but never wrote down why, what it costs to have two languages, or which side resolves the catalogue's inheritance. ADR 002 left that to the engine, which would mean the same rule written in Go and in Kotlin.
