@@ -19,6 +19,7 @@ repositories {
 }
 
 dependencies {
+	implementation(project(":core"))
 	implementation("org.springframework.boot:spring-boot-h2console")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-batch")
