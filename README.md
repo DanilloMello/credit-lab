@@ -196,7 +196,7 @@ The catalogue is a tree with **four fixed levels**. A contract is identified by 
 
 This is the heart of the project.
 
-- The engine knows a **step registry** in code: `request`, `pay`, `recover`, `antifraud` and `notify`, each with its implementations (`rest`, `file`, `installments/v1`...).
+- The engine knows a **step registry** in code: `funding-request`, `disbursement`, `booking`, `antifraud` and `notify`, each with its implementations (`rest`, `file`, `installments/v1`...).
 - A **flow** is an **ordered, versioned and immutable** list of those steps. Changing a flow means registering a new version.
 - Each node **points to a flow** or **inherits** its parent's. The fund always defines one, and it is the default for everything below it.
 - The flow is **pinned when** the contract's flow starts. If the node changes later, contracts already started do not.
@@ -207,11 +207,11 @@ This is the heart of the project.
 
 | Flow | Steps |
 |---|---|
-| `default/v1` | request(rest) → pay(rest) → recover(installments/v1) |
-| `default/v2` | request(rest) → pay(rest) → recover(installments/v2) |
-| `file/v1` | request(file) → pay(file) → recover(single-installment) |
-| `antifraud/v1` | request(rest) → antifraud → pay(file) → notify(rest) → recover(single-installment) |
-| `direct-payment/v1` | request(file) → pay(rest) |
+| `default/v1` | funding-request(rest) → disbursement(rest) → booking(installments/v1) |
+| `default/v2` | funding-request(rest) → disbursement(rest) → booking(installments/v2) |
+| `file/v1` | funding-request(file) → disbursement(file) → booking(single-installment) |
+| `antifraud/v1` | funding-request(rest) → antifraud → disbursement(file) → notify(rest) → booking(single-installment) |
+| `direct-payment/v1` | funding-request(file) → disbursement(rest) |
 
 The test catalogue has **30 nodes** (2 funds, 4 programs, 8 products and 16 modalities) designed to exercise every inheritance case: pure inheritance, override at each level, going back to the grandparent's value, defining the same value as the parent, different versions of the same flow. The expected effective configuration of each modality is tabulated and becomes an automated test. See [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md) (Portuguese). The same expectations are exported to [`testdata/catalogue.json`](testdata/catalogue.json), the fixture shared by the Go and Kotlin tests.
 
@@ -402,8 +402,8 @@ Each ADR is in English, with a Portuguese copy in [`docs/adr/pt-br/`](docs/adr/p
 | [004](docs/adr/004-api-integration-and-processing.md) | Integration as the single front door; Spring Batch as the engine; Avro between Go and Kotlin |
 | [005](docs/adr/005-bucket-batch-load.md) | Load through a bucket with SQS notification and claim check |
 | [006](docs/adr/006-event-store-and-publishing.md) | Event Store on Postgres, optimistic concurrency and outbox via CDC with Debezium |
-| [007](docs/adr/007-credit-domain-map.md) | Credit vocabulary: steps renamed to funding request, disbursement and servicing, plus a versioned eligibility policy (proposed) |
-| [008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md) | Go at the edges, JVM for the batch engine; the API resolves inheritance and publishes a versioned Avro snapshot that the engine consumes |
+| [007](docs/adr/007-credit-domain-map.md) | Credit vocabulary: the steps are funding request, disbursement and booking; servicing comes after the flow; eligibility is a versioned policy registered as data, and every decision is recorded |
+| [008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md) | Go at the edges, JVM for the batch engine; the API resolves inheritance and serves a versioned Avro snapshot that the engine fetches by version |
 
 Each ADR has context, decision, consequences and **alternatives considered**, including the rejected ones and why.
 
