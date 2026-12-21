@@ -402,6 +402,8 @@ Each ADR is in English, with a Portuguese copy in [`docs/adr/pt-br/`](docs/adr/p
 | [004](docs/adr/004-api-integration-and-processing.md) | Integration as the single front door; Spring Batch as the engine; Avro between Go and Kotlin |
 | [005](docs/adr/005-bucket-batch-load.md) | Load through a bucket with SQS notification and claim check |
 | [006](docs/adr/006-event-store-and-publishing.md) | Event Store on Postgres, optimistic concurrency and outbox via CDC with Debezium |
+| [007](docs/adr/007-credit-domain-map.md) | Credit vocabulary: steps renamed to funding request, disbursement and servicing, plus a versioned eligibility policy (proposed) |
+| [008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md) | Go at the edges, JVM for the batch engine, with the inheritance rule checked in both by a shared fixture (proposed) |
 
 Each ADR has context, decision, consequences and **alternatives considered**, including the rejected ones and why.
 

@@ -402,6 +402,8 @@ Cada ADR está em inglês em [`docs/adr/`](docs/adr/), com a cópia em portuguê
 | [004](docs/adr/pt-br/004-api-integracao-e-processamento.md) | Integração como porta única de entrada; Spring Batch como motor; Avro entre Go e Kotlin |
 | [005](docs/adr/pt-br/005-carga-em-lote-por-bucket.md) | Carga por bucket com notificação SQS e claim check |
 | [006](docs/adr/pt-br/006-event-store-e-publicacao.md) | Event Store no Postgres, concorrência otimista e outbox por CDC com Debezium |
+| [007](docs/adr/pt-br/007-mapa-de-dominio-de-credito.md) | Vocabulário de crédito: etapas renomeadas para pedido de recursos, desembolso e administração da carteira, mais uma política de elegibilidade versionada (proposto) |
+| [008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md) | Go nas bordas, JVM para o motor de lote, com a regra de herança conferida nas duas por uma fixture compartilhada (proposto) |
 
 Cada ADR traz contexto, decisão, consequências e **alternativas consideradas**, inclusive as descartadas e o porquê.
 
