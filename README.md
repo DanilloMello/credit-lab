@@ -86,13 +86,13 @@ The animation walks through the three main flows. Each colour is a zone of respo
 |---|---|---|---|
 | Entry | **Front end** | Single page served by the BFF | Sets up the scenario (success or failure per step), starts the flow and follows the dashboard. |
 | Entry | **BFF** | Go | Authentication, authorization and real-time progress over SSE. No business rules. |
-| Write | **API** | Go | Receives REST, validates and calls the Integration service. Registers the catalogue: it is the **only** writer of catalogue events. Resolves inheritance and publishes the **effective configuration snapshot**, versioned, in Avro. |
+| Write | **API** | Go | Receives REST, validates and calls the Integration service. Registers the catalogue: it is the **only** writer of catalogue events. Resolves inheritance and serves the **effective configuration snapshot**, in Avro, by version. |
 | Write | **Event Store** | PostgreSQL | Source of truth. One stream per aggregate, optimistic concurrency by version, events in JSON. |
-| Integration | **Integration** | Go | The front door: receives REST and positional files, validates and publishes **Avro** to Kafka. Answers `202`. |
+| Integration | **Integration** | Go | The front door: receives REST and positional files, validates and publishes **Avro** to Kafka, naming the catalogue version to process with. Answers `202`. |
 | Integration | **Bucket + queue** | S3 + SQS (AWS Emulator) | The file lands in the bucket and S3 notifies through a queue, with a DLQ after 3 attempts. |
 | Messaging | **Kafka + Schema Registry** | Kafka, Avro | Transport. Never the origin of a fact. |
 | Messaging | **Debezium** | Kafka Connect, CDC | Reads the Postgres transaction log and publishes the events, keyed by `stream_id`. |
-| Processing | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | The **flow engine**: pins the flow from the snapshot the API resolved, calls the enablers and writes the contract events. It never resolves inheritance. |
+| Processing | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | The **flow engine**: fetches the snapshot version the message names, decides eligibility, pins the flow, calls the enablers and writes the contract events. It never resolves inheritance. |
 | Processing | **Enablers** | simulated (REST and file) | The external systems. They answer according to the step's position in `return_code`. |
 | Read | **Projection** | Go | Consumes the events and builds the read model, including each node's effective configuration. |
 | Read | **MongoDB** | MongoDB | Read model for the screens. Shows, never decides. |
@@ -117,8 +117,8 @@ sequenceDiagram
     participant K as Kafka
     participant P as Projection (Go)
     participant M as MongoDB
-    U->>API: RegisterFund (with flow and load)
-    API->>API: validates minimal birth, codes and existing flow
+    U->>API: RegisterFund (with flow, load and eligibility policy)
+    API->>API: validates minimal birth, codes, and that flow and policy exist
     API->>ES: FundRegistered, ProgramRegistered,<br/>ProductRegistered, ModalityRegistered (1 transaction)
     ES-->>DBZ: transaction log (WAL)
     DBZ->>K: catalogue events (key = stream_id)
@@ -145,10 +145,13 @@ sequenceDiagram
     F->>B: start flow (contracts + return_code)
     B->>API: REST (authenticated)
     API->>I: REST
-    I->>K: Avro message
+    I->>API: latest catalogue version?
+    I->>K: Avro message (with the catalogue version)
     I-->>API: 202 Accepted
     K->>SB: consumes
-    SB->>ES: FlowStarted (flow pinned from the API's snapshot)
+    SB->>API: snapshot of that version (cached)
+    SB->>ES: ContractApproved (or ContractRejected, and it stops here)
+    SB->>ES: FlowStarted (flow pinned from the snapshot)
     loop each step of the flow
         SB->>E: calls the step's enabler
         E-->>SB: success or failure (return_code position)
@@ -157,7 +160,7 @@ sequenceDiagram
         R-->>B: reads the stream
         B-->>F: SSE
     end
-    SB->>ES: ContractSettled (if every step succeeded)
+    Note over SB,ES: booking creates the installments (ContractBooked) and the contract is active.<br/>ContractSettled comes when the last installment is paid
     Note over ES,F: Debezium → Kafka → Projection → MongoDB updates the dashboard
 ```
 </details>
@@ -177,7 +180,7 @@ sequenceDiagram
     S3->>Q: ObjectCreated (F1/P1/... + layout mask)
     Q->>I: notification (at least once)
     I->>I: node by prefix, layout by mask, validates structure
-    I->>K: FileReceived (only bucket, key, size and etag)
+    I->>K: FileReceived (only bucket, key, size, etag and catalogue version)
     K->>SB: consumes
     SB->>S3: reads the file in chunks
     SB->>ES: ContractLoaded per line (duplicates ignored)
@@ -200,8 +203,10 @@ This is the heart of the project.
 - The engine knows a **step registry** in code: `funding-request`, `disbursement`, `booking`, `antifraud` and `notify`, each with its implementations (`rest`, `file`, `installments/v1`...).
 - A **flow** is an **ordered, versioned and immutable** list of those steps. Changing a flow means registering a new version.
 - Each node **points to a flow** or **inherits** its parent's. The fund always defines one, and it is the default for everything below it.
-- **The inheritance rule exists once, in Go.** The API resolves the effective configuration of every modality and publishes a versioned snapshot; the Kotlin engine only consumes it ([ADR 008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md)).
+- **The inheritance rule exists once, in Go.** The API resolves the effective configuration of every modality and serves it as a versioned snapshot; the Kotlin engine fetches it over REST, by version, and caches it ([ADR 008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md)).
 - The flow is **pinned when** the contract's flow starts. If the node changes later, contracts already started do not.
+- **Eligibility** is decided before the flow starts, by a versioned policy registered as data and inherited like the flow. Approvals and rejections are both recorded, with the facts evaluated ([ADR 007](docs/adr/007-credit-domain-map.md)).
+- The code still uses the earlier step names (`request`, `pay`, `recover`) in the test fixture; renaming them is in the backlog. The animations also show the earlier names.
 
 <p align="center">
   <img src="docs/assets/heranca-e-execucao.svg" alt="Animation: modality M1 inherits antifraude/v1 from its product and fails at antifraud with return code 01000; M2 defines padrao/v1 and settles with 000" width="100%">
@@ -225,15 +230,19 @@ stateDiagram-v2
     state "In progress (step X)" as InProgress
     state "Failed at step X" as Failed
     [*] --> Loaded: file load
-    Loaded --> InProgress: FlowStarted
+    Loaded --> Rejected: ContractRejected
+    Loaded --> InProgress: ContractApproved, FlowStarted
     InProgress --> InProgress: StepCompleted (next step)
     InProgress --> Failed: StepFailed
-    InProgress --> Settled: every step succeeded
+    InProgress --> Active: every step succeeded
+    InProgress --> Settled: every step succeeded, flow with no booking
+    Active --> Settled: last installment paid
+    Rejected --> [*]
     Failed --> [*]
     Settled --> [*]
 ```
 
-`return_code` has **one position per step** of the flow: `0` is success and `1` is failure. The first failure stops the flow. In `antifraud/v1`, `01000` fails at antifraud; in `default/v1`, `000` settles the contract. The simulated texts and timings of each enabler are in [`docs/enablers-simulados.md`](docs/enablers-simulados.md) (Portuguese).
+`return_code` has **one position per step** of the flow: `0` is success and `1` is failure. The first failure stops the flow. In `antifraud/v1`, `01000` fails at antifraud; in `default/v1`, `000` leaves the contract active, with its installments to pay. The simulated texts and timings of each enabler are in [`docs/enablers-simulados.md`](docs/enablers-simulados.md) (Portuguese).
 
 ---
 
@@ -342,7 +351,7 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 |---|:---:|---|---|
 | **0 · Structure and hygiene** | ✅ done | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
-| **2 · Domain map and catalogue** | 🟡 5/10 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
+| **2 · Domain map and catalogue** | 🟡 6/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
 | **3 · Credit core** | 🟡 1/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
 | **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |

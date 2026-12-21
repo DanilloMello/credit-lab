@@ -86,13 +86,13 @@ A animação percorre os três fluxos principais. Cada cor é uma zona de respon
 |---|---|---|---|
 | Entrada | **Front** | Página única servida pelo BFF | Monta o cenário (sucesso ou falha por etapa), inicia o fluxo e acompanha o dashboard. |
 | Entrada | **BFF** | Go | Autenticação, autorização e progresso em tempo real por SSE. Sem regra de negócio. |
-| Escrita | **API** | Go | Recebe por REST, valida e chama a Integração. Cadastra o catálogo: é a **única** que grava eventos do catálogo. Resolve a herança e publica o **snapshot da configuração efetiva**, versionado, em Avro. |
+| Escrita | **API** | Go | Recebe por REST, valida e chama a Integração. Cadastra o catálogo: é a **única** que grava eventos do catálogo. Resolve a herança e serve o **snapshot da configuração efetiva**, em Avro, pela versão. |
 | Escrita | **Event Store** | PostgreSQL | Fonte da verdade. Um stream por agregado, concorrência otimista por versão, eventos em JSON. |
-| Integração | **Integração** | Go | A porta de entrada: recebe REST e arquivos posicionais, valida e publica em **Avro** no Kafka. Responde `202`. |
+| Integração | **Integração** | Go | A porta de entrada: recebe REST e arquivos posicionais, valida e publica em **Avro** no Kafka, com a versão do catálogo a usar. Responde `202`. |
 | Integração | **Bucket + fila** | S3 + SQS (AWS Emulator) | O arquivo cai no bucket e o S3 avisa por uma fila, com DLQ após 3 tentativas. |
 | Mensageria | **Kafka + Schema Registry** | Kafka, Avro | Transporte. Nunca é a origem de um fato. |
 | Mensageria | **Debezium** | Kafka Connect, CDC | Lê o log de transações do Postgres e publica os eventos, com o `stream_id` como chave. |
-| Processamento | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | O **motor de fluxos**: fixa o fluxo a partir do snapshot que a API resolveu, chama os enablers e grava os eventos do contrato. Nunca resolve herança. |
+| Processamento | **Spring Batch** | Kotlin, Spring Boot 4, JVM 25 | O **motor de fluxos**: busca o snapshot da versão que vem na mensagem, decide a elegibilidade, fixa o fluxo, chama os enablers e grava os eventos do contrato. Nunca resolve herança. |
 | Processamento | **Enablers** | simulados (REST e arquivo) | Os sistemas externos. Respondem conforme a posição da etapa no `cd_retorno`. |
 | Leitura | **Projection** | Go | Consome os eventos e monta o modelo de leitura, incluindo a configuração efetiva de cada nó. |
 | Leitura | **MongoDB** | MongoDB | Modelo de leitura para as telas. Mostra, mas não decide nada. |
@@ -117,8 +117,8 @@ sequenceDiagram
     participant K as Kafka
     participant P as Projection (Go)
     participant M as MongoDB
-    U->>API: CadastrarFundo (com fluxo e carga)
-    API->>API: valida nascimento mínimo, códigos e fluxo existente
+    U->>API: CadastrarFundo (com fluxo, carga e política de elegibilidade)
+    API->>API: valida nascimento mínimo, códigos e se o fluxo e a política existem
     API->>ES: FundoCadastrado, ProgramaCadastrado,<br/>ProdutoCadastrado, ModalidadeCadastrada (1 transação)
     ES-->>DBZ: log de transações (WAL)
     DBZ->>K: eventos do catálogo (chave = stream_id)
@@ -145,10 +145,13 @@ sequenceDiagram
     F->>B: inicia fluxo (contratos + cd_retorno)
     B->>API: REST (autenticado)
     API->>I: REST
-    I->>K: mensagem Avro
+    I->>API: última versão do catálogo?
+    I->>K: mensagem Avro (com a versão do catálogo)
     I-->>API: 202 Accepted
     K->>SB: consome
-    SB->>ES: FluxoIniciado (fluxo fixado a partir do snapshot da API)
+    SB->>API: snapshot dessa versão (em cache)
+    SB->>ES: ContratoAprovado (ou ContratoRejeitado, e para aqui)
+    SB->>ES: FluxoIniciado (fluxo fixado a partir do snapshot)
     loop cada etapa do fluxo
         SB->>E: chama o enabler da etapa
         E-->>SB: sucesso ou falha (posição do cd_retorno)
@@ -157,7 +160,7 @@ sequenceDiagram
         R-->>B: lê o stream
         B-->>F: SSE
     end
-    SB->>ES: ContratoLiquidado (se todas deram sucesso)
+    Note over SB,ES: o booking cria as parcelas (ContratoAtivado) e o contrato fica ativo.<br/>ContratoLiquidado vem quando a última parcela é paga
     Note over ES,F: Debezium → Kafka → Projection → MongoDB atualiza o dashboard
 ```
 </details>
@@ -177,7 +180,7 @@ sequenceDiagram
     S3->>Q: ObjectCreated (F1/P1/... + máscara do layout)
     Q->>I: notificação (pelo menos uma vez)
     I->>I: nó pelo prefixo, layout pela máscara, valida a estrutura
-    I->>K: ArquivoRecebido (só bucket, chave, tamanho e etag)
+    I->>K: ArquivoRecebido (só bucket, chave, tamanho, etag e versão do catálogo)
     K->>SB: consome
     SB->>S3: lê o arquivo em chunks
     SB->>ES: ContratoCarregado por linha (duplicados ignorados)
@@ -200,8 +203,10 @@ Este é o coração do projeto.
 - O motor conhece um **registro de etapas** em código: `funding-request`, `disbursement`, `booking`, `antifraude` e `notificar`, cada uma com suas implementações (`rest`, `arquivo`, `parcelado/v1`...).
 - Um **fluxo** é uma lista **ordenada, versionada e imutável** dessas etapas. Mudar um fluxo é cadastrar uma versão nova.
 - Cada nó **aponta para um fluxo** ou **herda** o do pai. O fundo sempre define, e é o padrão de tudo abaixo.
-- **A regra de herança existe uma vez só, em Go.** A API resolve a configuração efetiva de cada modalidade e publica um snapshot versionado; o motor em Kotlin só o consome ([ADR 008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md)).
+- **A regra de herança existe uma vez só, em Go.** A API resolve a configuração efetiva de cada modalidade e a serve como um snapshot versionado; o motor em Kotlin o busca por REST, pela versão, e o guarda em cache ([ADR 008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md)).
 - O fluxo é **fixado no início** do fluxo do contrato. Se o nó mudar depois, quem já começou não muda.
+- A **elegibilidade** é decidida antes de o fluxo começar, por uma política versionada, cadastrada como dado e herdada como o fluxo. Aprovações e rejeições são gravadas, com os fatos avaliados ([ADR 007](docs/adr/pt-br/007-mapa-de-dominio-de-credito.md)).
+- O código ainda usa os nomes antigos das etapas (`request`, `pay`, `recover`) na fixture de teste; a troca está no backlog. As animações também mostram os nomes antigos.
 
 <p align="center">
   <img src="docs/assets/heranca-e-execucao.svg" alt="Animação: a modalidade M1 herda antifraude/v1 do produto e falha na antifraude com cd_retorno 01000; a M2 define padrao/v1 e é liquidada com 000" width="100%">
@@ -225,15 +230,19 @@ stateDiagram-v2
     state "Em andamento (etapa X)" as EmAndamento
     state "Falhou na etapa X" as Falhou
     [*] --> Carregado: carga de arquivo
-    Carregado --> EmAndamento: FluxoIniciado
+    Carregado --> Rejeitado: ContratoRejeitado
+    Carregado --> EmAndamento: ContratoAprovado, FluxoIniciado
     EmAndamento --> EmAndamento: EtapaConcluida (próxima etapa)
     EmAndamento --> Falhou: EtapaFalhou
-    EmAndamento --> Liquidado: todas as etapas com sucesso
+    EmAndamento --> Ativo: todas as etapas com sucesso
+    EmAndamento --> Liquidado: todas com sucesso, fluxo sem booking
+    Ativo --> Liquidado: última parcela paga
+    Rejeitado --> [*]
     Falhou --> [*]
     Liquidado --> [*]
 ```
 
-O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é falha. A primeira falha para o fluxo. Em `antifraude/v1`, `01000` falha na antifraude; em `padrao/v1`, `000` liquida o contrato. Os textos e tempos simulados de cada enabler estão em [`docs/enablers-simulados.md`](docs/enablers-simulados.md).
+O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é falha. A primeira falha para o fluxo. Em `antifraude/v1`, `01000` falha na antifraude; em `padrao/v1`, `000` deixa o contrato ativo, com as parcelas a pagar. Os textos e tempos simulados de cada enabler estão em [`docs/enablers-simulados.md`](docs/enablers-simulados.md).
 
 ---
 
@@ -342,7 +351,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 |---|:---:|---|---|
 | **0 · Estrutura e higiene** | ✅ concluída | Serviços Go, motor em Kotlin, kind, AWS Emulator, Terraform, `up`/`down`, harness do agente, CI, segredos fora do Git | Infra local reproduzível; repositório público confiável |
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
-| **2 · Mapa de domínio e catálogo** | 🟡 5/10 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
+| **2 · Mapa de domínio e catálogo** | 🟡 6/11 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
 | **3 · Núcleo de crédito** | 🟡 1/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
 | **4 · Event Store e primeira fatia** | ⬜ | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
