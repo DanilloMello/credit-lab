@@ -1,0 +1,42 @@
+name: readme
+
+# On a PR: links resolve and both languages keep the same structure.
+# After a merge: rewrites what is derived from the backlog, the ADRs and the
+# version files, and commits it if something changed. This push does not start
+# another run, because it uses GITHUB_TOKEN.
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/readme.sh check
+
+  sync:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: readme-sync
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - run: scripts/readme.sh sync
+      - name: Commit if the README changed
+        run: |
+          git diff --quiet -- README.md README.pt-BR.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "sync README with the backlog, ADRs and versions" -- README.md README.pt-BR.md
+          git push
+      - run: scripts/readme.sh check

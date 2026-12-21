@@ -19,6 +19,9 @@ Go for the edge services (`app/api`, `app/bff`, `app/integration`, `app/projecti
 - **Check with the script, not ad hoc commands.** `scripts/check.sh` (Go), `scripts/check.sh kt` (Kotlin), `scripts/check.sh all`. It prints failures only.
 - **Manual paths.** The paths in `.claude/manual-paths` are written by hand by Danillo. There you only read and suggest in text (test cases, names, risks). A hook blocks writes.
 - **Every PR updates the README** (both languages) when it changes what runs, how to run it, the roadmap status, the components or the ADR table. A PR that changes none of these says so in its description.
+  - Do not edit the roadmap status, the ADR table or the version badges by hand: run `scripts/readme.sh sync`. The `readme` workflow runs it again after every merge to `master`.
+  - The prose is yours to keep true: the "What runs today" note, "Where the project stands", the component table, the flows and the diagrams. When an ADR changes who does what, `grep` the README for the old rule in both languages.
+  - `scripts/readme.sh check` must pass (CI runs it on every PR).
 - **End of session:** update `Status` and `Handoff` in the slice file, in a few lines, so the next session starts with no history.
 
 ## Code rules

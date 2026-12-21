@@ -19,4 +19,4 @@ description: Shows where Credit Lab stands and what to do next from docs/backlog
 - Tick an item only when it is really done: code merged, ADR in both languages, post published (Danillo says so).
 - When a slice finishes, tick the items it covered in the same PR.
 - New work goes under its phase with a tag. Work that does not belong to the current plan goes to `docs/backlog-futuro.md`, not here.
-- When a phase is complete, update the roadmap table in `README.md` and `README.pt-BR.md`.
+- After ticking, run `scripts/readme.sh sync`: it updates the roadmap status in both READMEs.
