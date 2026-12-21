@@ -10,18 +10,18 @@ We need to define who does what among the front end, the BFF, the API, the Integ
 **Components**
 - **Front end (React):** the user picks contracts of the same flow, sets up the scenario (success or failure at each step) and starts the flow.
 - **BFF (Go):** authentication, authorization and progress delivery over SSE. No business rules.
-- **API (Go):** receives from the front end, over REST, the request that starts the contracts' flow, validates it and calls the Integration service **over REST**. Serves reads and registers the catalogue (ADR 003). It is the only writer of catalogue events.
+- **API (Go):** receives from the front end, over REST, the request that starts the contracts' flow, validates it and calls the Integration service **over REST**. Serves reads, registers the catalogue (ADR 003) and serves the effective configuration snapshot by version (ADR 008). It is the only writer of catalogue events.
 - **Integration (Go):** the front door. Receives REST (including the API's call) and positional files (ADR 005), validates the format, **converts to Avro messages** and publishes to Kafka. Answers `202` to the API after publishing, without waiting for processing.
-- **Spring Batch (Kotlin, on JVM 25):** the **flow engine**. Consumes the messages and the versioned snapshot of effective configuration that the API publishes (ADR 008), pins the contract's flow from it (ADR 002), runs the steps in order calling the simulated enablers and **writes the contract events** to the Event Store. It is the only writer of contract events. Publishes progress to a Redis Stream.
+- **Spring Batch (Kotlin, on JVM 25):** the **flow engine**. Consumes the messages, fetches from the API the snapshot version each message names (ADR 008), decides eligibility (ADR 007), pins the contract's flow (ADR 002), runs the steps in order calling the simulated enablers and **writes the contract events** to the Event Store. It is the only writer of contract events. Publishes progress to a Redis Stream.
 - **Projection (Go):** consumes the events and builds the read model in MongoDB. It is the only writer to MongoDB.
 
 **Formats**
-- Messages the Integration service publishes to Kafka: **Avro**, with Schema Registry. This is the contract between Go and Kotlin.
+- Messages the Integration service publishes to Kafka: **Avro**, with Schema Registry. This is the contract between Go and Kotlin. Every message carries the **catalogue version** to process with: the Integration service asks the API for the latest one when it accepts the request or the file.
 - Domain events: **JSON** with type and version inside the event.
 - External inputs: REST and positional files. Webhooks come later.
 
 **Output to the enablers (called by Spring Batch, per flow step)**
-- Enablers stand for external systems: the channel is **REST or file**, both for Request and for Pay.
+- Enablers stand for external systems: the channel is **REST or file**, both for `funding-request` and for `disbursement`.
 
 **Source of truth**
 - Everything that decides something in processing lives in the **Event Store** (PostgreSQL). MongoDB is derived, and Kafka is only transport. Kafka is never the origin of a fact.

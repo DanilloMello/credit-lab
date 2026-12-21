@@ -16,6 +16,7 @@ O Event Store é a fonte da verdade (ADR 004). É preciso definir como os evento
 **Concorrência**
 - **Otimista, por versão esperada.** Quem grava informa a versão que leu do stream e tenta gravar a seguinte. Se outro comando gravou antes, a restrição de unicidade falha e o comando é rejeitado (ou relido e repetido, conforme o caso).
 - Comandos que tocam vários streams (o nascimento de um fundo com programa, produto e modalidade) gravam todos **na mesma transação**.
+- **As escritas do catálogo são serializadas.** Cada transação do catálogo pega uma mesma trava do Postgres (`pg_advisory_xact_lock`) antes de gravar e a segura até o commit. Assim os eventos do catálogo são confirmados na ordem da posição. As escritas de contrato não pegam a trava.
 - Cada stream tem um único escritor lógico: a API para o catálogo e o Spring Batch para os contratos (ADR 004).
 
 **Publicação (Outbox com CDC)**
@@ -27,7 +28,7 @@ O Event Store é a fonte da verdade (ADR 004). É preciso definir como os evento
 
 ## Consequências
 - Só é publicado o que já foi confirmado no Postgres.
-- A versão do catálogo registrada nos eventos de contrato (ADR 002) é a posição global do último evento lido. Posições de uma sequência podem ser confirmadas fora de ordem, então ela serve como marcador do que foi lido, e não como prova de que nada anterior ficou de fora.
+- A versão do catálogo registrada nos eventos de contrato (ADR 002) é a posição global do último evento lido. Posições de uma sequência podem, em geral, ser confirmadas fora de ordem, mas as escritas do catálogo são serializadas. Então, para o catálogo, uma posição significa **tudo até ela**, e a mesma versão tem sempre o mesmo conteúdo. Isso não vale para os eventos de contrato.
 - Há dois componentes a mais para subir no kind: o Kafka Connect com o Debezium e o Postgres com replicação lógica.
 - Conflitos de concorrência passam a ser um erro esperado, tratado no comando.
 
@@ -35,7 +36,7 @@ O Event Store é a fonte da verdade (ADR 004). É preciso definir como os evento
 - **Polling da tabela de eventos:** descartado, por escolha explícita e por latência e carga desnecessárias.
 - **Tabela de outbox separada:** descartada, porque a tabela de eventos já cumpre esse papel.
 - **Publicar no Kafka direto da aplicação:** descartado, porque pularia o Event Store e cria escrita dupla (ADR 004).
-- **Bloqueio pessimista por stream:** descartado, porque a contenção por stream é baixa e o otimista é o padrão em event sourcing.
+- **Bloqueio pessimista por stream:** descartado, porque a contenção por stream é baixa e o otimista é o padrão em event sourcing. A trava do catálogo é outra coisa: ela ordena os commits entre streams, o que a versão esperada não faz, e o catálogo tem poucas escritas.
 
 ## A validar
 Debezium rodando no kind, com Postgres em replicação lógica (backlog SP-03).

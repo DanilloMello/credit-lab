@@ -19,13 +19,15 @@ As etapas e as implementações que existem no motor (Spring Batch). Um fluxo s�
 
 | Etapa | Implementações |
 |---|---|
-| solicitar | `rest`, `arquivo` |
-| pagar | `rest`, `arquivo` |
-| recuperar | `parcelado/v1`, `parcelado/v2`, `parcela-unica` |
+| funding-request | `rest`, `arquivo` |
+| disbursement | `rest`, `arquivo` |
+| booking | `parcelado/v1`, `parcelado/v2`, `parcela-unica` |
 | antifraude | `analise/v1` |
 | notificar | `rest` |
 
-A liquidação não é uma etapa: acontece sozinha quando todas as etapas do fluxo terminam com sucesso.
+A liquidação não é uma etapa: vem quando a última parcela é paga. Um fluxo sem `booking` não cria parcelas, e o contrato é liquidado quando o fluxo termina (ADR 007).
+
+A política de elegibilidade, a terceira configuração herdável (ADR 007), ainda não está neste catálogo nem na fixture.
 
 ## Biblioteca de fluxos
 
@@ -33,11 +35,11 @@ Cada fluxo tem nome e versão e não muda depois de cadastrado. Uma mudança vir
 
 | Fluxo | Etapas |
 |---|---|
-| `padrao/v1` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v1) |
-| `padrao/v2` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v2) |
-| `arquivo/v1` | solicitar(arquivo) → pagar(arquivo) → recuperar(parcela-unica) |
-| `antifraude/v1` | solicitar(rest) → antifraude(analise/v1) → pagar(arquivo) → notificar(rest) → recuperar(parcela-unica) |
-| `pagamento-direto/v1` | solicitar(arquivo) → pagar(rest) |
+| `padrao/v1` | funding-request(rest) → disbursement(rest) → booking(parcelado/v1) |
+| `padrao/v2` | funding-request(rest) → disbursement(rest) → booking(parcelado/v2) |
+| `arquivo/v1` | funding-request(arquivo) → disbursement(arquivo) → booking(parcela-unica) |
+| `antifraude/v1` | funding-request(rest) → antifraude(analise/v1) → disbursement(arquivo) → notificar(rest) → booking(parcela-unica) |
+| `pagamento-direto/v1` | funding-request(arquivo) → disbursement(rest) |
 
 ## Opções de carga
 

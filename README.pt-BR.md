@@ -196,7 +196,7 @@ O catálogo é uma árvore de **quatro níveis fixos**. Um contrato é identific
 
 Este é o coração do projeto.
 
-- O motor conhece um **registro de etapas** em código: `solicitar`, `pagar`, `recuperar`, `antifraude` e `notificar`, cada uma com suas implementações (`rest`, `arquivo`, `parcelado/v1`...).
+- O motor conhece um **registro de etapas** em código: `funding-request`, `disbursement`, `booking`, `antifraude` e `notificar`, cada uma com suas implementações (`rest`, `arquivo`, `parcelado/v1`...).
 - Um **fluxo** é uma lista **ordenada, versionada e imutável** dessas etapas. Mudar um fluxo é cadastrar uma versão nova.
 - Cada nó **aponta para um fluxo** ou **herda** o do pai. O fundo sempre define, e é o padrão de tudo abaixo.
 - O fluxo é **fixado no início** do fluxo do contrato. Se o nó mudar depois, quem já começou não muda.
@@ -207,11 +207,11 @@ Este é o coração do projeto.
 
 | Fluxo | Etapas |
 |---|---|
-| `padrao/v1` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v1) |
-| `padrao/v2` | solicitar(rest) → pagar(rest) → recuperar(parcelado/v2) |
-| `arquivo/v1` | solicitar(arquivo) → pagar(arquivo) → recuperar(parcela-unica) |
-| `antifraude/v1` | solicitar(rest) → antifraude → pagar(arquivo) → notificar(rest) → recuperar(parcela-unica) |
-| `pagamento-direto/v1` | solicitar(arquivo) → pagar(rest) |
+| `padrao/v1` | funding-request(rest) → disbursement(rest) → booking(parcelado/v1) |
+| `padrao/v2` | funding-request(rest) → disbursement(rest) → booking(parcelado/v2) |
+| `arquivo/v1` | funding-request(arquivo) → disbursement(arquivo) → booking(parcela-unica) |
+| `antifraude/v1` | funding-request(rest) → antifraude → disbursement(arquivo) → notificar(rest) → booking(parcela-unica) |
+| `pagamento-direto/v1` | funding-request(arquivo) → disbursement(rest) |
 
 O catálogo de teste tem **30 nós** (2 fundos, 4 programas, 8 produtos e 16 modalidades) desenhados para exercitar cada caso de herança: herança pura, sobrescrita em cada nível, voltar ao valor do avô, definir igual ao pai, versões diferentes do mesmo fluxo. A configuração efetiva esperada de cada modalidade está tabelada e vira teste automatizado. Veja [`docs/catalogo-de-teste.md`](docs/catalogo-de-teste.md). As mesmas expectativas estão exportadas em [`testdata/catalogue.json`](testdata/catalogue.json), a fixture compartilhada pelos testes de Go e de Kotlin.
 
@@ -402,8 +402,8 @@ Cada ADR está em inglês em [`docs/adr/`](docs/adr/), com a cópia em portuguê
 | [004](docs/adr/pt-br/004-api-integracao-e-processamento.md) | Integração como porta única de entrada; Spring Batch como motor; Avro entre Go e Kotlin |
 | [005](docs/adr/pt-br/005-carga-em-lote-por-bucket.md) | Carga por bucket com notificação SQS e claim check |
 | [006](docs/adr/pt-br/006-event-store-e-publicacao.md) | Event Store no Postgres, concorrência otimista e outbox por CDC com Debezium |
-| [007](docs/adr/pt-br/007-mapa-de-dominio-de-credito.md) | Vocabulário de crédito: etapas renomeadas para pedido de recursos, desembolso e administração da carteira, mais uma política de elegibilidade versionada (proposto) |
-| [008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md) | Go nas bordas, JVM para o motor de lote; a API resolve a herança e publica um snapshot Avro versionado que o motor consome |
+| [007](docs/adr/pt-br/007-mapa-de-dominio-de-credito.md) | Vocabulário de crédito: as etapas são funding request, disbursement e booking; o servicing vem depois do fluxo; a elegibilidade é uma política versionada cadastrada como dado, e toda decisão é registrada |
+| [008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md) | Go nas bordas, JVM para o motor de lote; a API resolve a herança e serve um snapshot Avro versionado que o motor busca pela versão |
 
 Cada ADR traz contexto, decisão, consequências e **alternativas consideradas**, inclusive as descartadas e o porquê.
 

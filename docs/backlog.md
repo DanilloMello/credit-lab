@@ -35,12 +35,13 @@ Goal: a clean, honest public repository before any post drives people to it.
 
 Goal: the project speaks the language of credit, and catalogue inheritance passes the 30-node test catalogue.
 
-- [ ] `adr` ADR 007 · Credit domain map: fund/program → funding source and credit program; `request` → funding request; `pay` → disbursement; `recover` → servicing (installments, delinquency, payoff, settlement); add eligibility
+- [x] `adr` ADR 007 · Credit domain map: `request` → funding request; `pay` → disbursement; `recover` → booking; servicing comes after the flow; eligibility as a versioned policy registered as data
 - [x] `adr` ADR 008 · Go at the edges, JVM for the batch engine: the trade-off and its cost (two languages, versioned Avro snapshot of the effective configuration)
 - [x] `agent` Rename the catalogue package to English identifiers (`Fund`, `Program`, `ErrInvalidCode`…) and fix the typos in the error messages
 - [x] `manual` Catalogue inheritance in Go: nodes, levels, flows and effective configuration, table-driven tests
 - [x] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests (`testdata/catalogue.json`)
 - [x] `manual` Make the Go tests read the fixture and pass for all 30 nodes
+- [ ] `manual` Step names of ADR 007 in `testdata/catalogue.json` and in `TestNewFlowVersionAffectsNobody` (`"request"` → `"funding-request"`), in the same commit
 - [ ] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
 - [ ] `post` go.mod: one module or several (drafted; only after the README stops mentioning `go.work`)
 - [ ] `post` Inherited configuration: a new product with no new code (ADR 002, with the existing animation)
@@ -54,7 +55,7 @@ Goal: the credit rules exist as pure functions with tests, before any database.
 - [ ] `manual` Money type and rounding rules (no floating point)
 - [ ] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
 - [ ] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)
-- [ ] `manual` Versioned eligibility policy, received already resolved from the catalogue (Go resolves inheritance), with rejection reasons
+- [ ] `manual` Versioned eligibility policy, received with its limits already resolved by the API, evaluated on recorded facts, with every rejection reason
 - [ ] `manual` Contract state as a fold of events; sealed classes for results
 - [ ] `agent` Run `domain-reviewer` on the module and record the answers in the slice
 - [ ] `post` Price vs SAC in a few lines of Kotlin: credit as a pure function
@@ -67,9 +68,13 @@ Goal: a contract goes from API to engine to Event Store end to end. The project 
 - [ ] `agent` Postgres on kind: StatefulSet with PVC, ConfigMap and Secret, probes, seed as a Job
 - [ ] `agent` Events table and migrations (ADR 006)
 - [ ] `manual` Append with expected version (optimistic concurrency) and stream read
-- [ ] `agent` Catalogue commands in the API and the seed from the test catalogue
+- [ ] `manual` Eligibility policy as the third inheritable setting in the Go catalogue: policy library, `SetPolicy`, `Effective.Policy` (ADR 007)
+- [ ] `agent` Policies in the test catalogue and in `testdata/catalogue.json`
+- [ ] `agent` Catalogue commands in the API, serialized by an advisory lock (ADR 006), and the seed from the test catalogue
+- [ ] `agent` Effective configuration snapshot served by version: Avro schema with a compatibility test, engine client with cache (ADR 008)
+- [ ] `agent` Applicant data and credit terms in the load layouts (ADR 007)
 - [ ] `agent` API → engine over REST for this phase (short ADR: Kafka comes in phase 6)
-- [ ] `agent` Engine selects by eligibility, requests funding, disburses and creates the schedule, writing the events
+- [ ] `agent` Engine decides eligibility, requests funding, disburses and books the contract, writing the events
 - [ ] `manual` Concurrency scenario: two writers on the same contract, the loser rereads and retries
 - [ ] `agent` k6 load test that counts version conflicts and proves no double effect
 - [ ] `doc` README: phase status, how to run the slice

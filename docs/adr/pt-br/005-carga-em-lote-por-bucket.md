@@ -9,8 +9,9 @@ Os contratos entram no sistema por carga de arquivo, em cenários pequenos e gra
 - O arquivo é colocado num **bucket S3** (AWS Emulator). O S3 avisa por uma **fila SQS** de notificação.
 - O **prefixo da chave** é o caminho do nó (por exemplo, `F1/P1/...`). A **máscara do nome** indica o layout e o tratamento.
 - A **Integração** lê a notificação, identifica o nó pelo prefixo e o layout pela máscara, e **valida a estrutura** do arquivo. Se a estrutura for inválida, rejeita o arquivo inteiro.
-- Depois de validar, a Integração publica a mensagem leve **`ArquivoRecebido`** (em Avro) com o tipo de carga, o bucket, a chave, o tamanho, o `etag` e a versão da configuração. **O conteúdo nunca viaja pelo Kafka** (claim check).
-- O **Spring Batch** consome `ArquivoRecebido`, resolve a configuração efetiva (ADR 002), a fixa para o arquivo e **lê o arquivo do bucket em blocos (chunks)**, sem carregá-lo inteiro na memória. Cada linha vira eventos no stream do contrato. Contratos que já existem são tratados como duplicados.
+- Depois de validar, a Integração publica a mensagem leve **`ArquivoRecebido`** (em Avro) com o tipo de carga, o bucket, a chave, o tamanho, o `etag` e a versão do catálogo. **O conteúdo nunca viaja pelo Kafka** (claim check).
+- O **Spring Batch** consome `ArquivoRecebido`, pega a configuração efetiva no snapshot **daquela versão do catálogo** (ADR 008), a fixa para o arquivo e **lê o arquivo do bucket em blocos (chunks)**, sem carregá-lo inteiro na memória. Cada linha vira eventos no stream do contrato. Contratos que já existem são tratados como duplicados.
+- A versão do catálogo é um **parâmetro do job**, então uma retomada depois de uma queda usa a mesma configuração da primeira execução.
 - A **idempotência** da carga usa `bucket + chave + etag`, porque a notificação do S3 é entregue pelo menos uma vez.
 - Layouts: **posicional/v1** e **posicional/v2**, com ou sem tratamento (por exemplo, gzip). O tratamento acontece antes da leitura do layout.
 - Cada linha traz: `contrato_id`, `fundo_id`, `programa_id`, `produto_id`, `modalidade_id` e `cd_retorno` (o código que define como os enablers simulados respondem).

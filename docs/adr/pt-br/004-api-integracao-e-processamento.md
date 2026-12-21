@@ -10,18 +10,18 @@
 **Componentes**
 - **Front (React):** o usuário escolhe contratos de um mesmo fluxo, monta o cenário (sucesso ou falha em cada etapa) e inicia o fluxo.
 - **BFF (Go):** autenticação, autorização e entrega do progresso por SSE. Sem regra de negócio.
-- **API (Go):** recebe do front, por REST, a requisição que inicia o fluxo dos contratos, valida e chama a Integração **por REST**. Atende as leituras e cadastra o catálogo (ADR 003). É a única que grava os eventos do catálogo.
+- **API (Go):** recebe do front, por REST, a requisição que inicia o fluxo dos contratos, valida e chama a Integração **por REST**. Atende as leituras, cadastra o catálogo (ADR 003) e serve o snapshot de configuração efetiva por versão (ADR 008). É a única que grava os eventos do catálogo.
 - **Integração (Go):** a porta de entrada. Recebe REST (inclusive a chamada da API) e arquivos posicionais (ADR 005), valida o formato, **converte para mensagens Avro** e publica no Kafka. Responde `202` à API depois de publicar, sem esperar o processamento.
-- **Spring Batch (Kotlin, na JVM 25):** é o **motor de fluxos**: consome as mensagens e o snapshot versionado de configuração efetiva que a API publica (ADR 008), fixa o fluxo do contrato a partir dele (ADR 002), executa as etapas em ordem chamando os enablers simulados e **grava os eventos do contrato** no Event Store. É o único que grava eventos de contrato. Publica o progresso no Redis Stream.
+- **Spring Batch (Kotlin, na JVM 25):** é o **motor de fluxos**: consome as mensagens, busca na API a versão do snapshot que cada mensagem informa (ADR 008), decide a elegibilidade (ADR 007), fixa o fluxo do contrato (ADR 002), executa as etapas em ordem chamando os enablers simulados e **grava os eventos do contrato** no Event Store. É o único que grava eventos de contrato. Publica o progresso no Redis Stream.
 - **Projection (Go):** consome os eventos e monta o modelo de leitura no MongoDB. É a única que escreve no MongoDB.
 
 **Formatos**
-- Mensagens que a Integração publica no Kafka: **Avro**, com Schema Registry. É o contrato entre Go e Kotlin.
+- Mensagens que a Integração publica no Kafka: **Avro**, com Schema Registry. É o contrato entre Go e Kotlin. Toda mensagem traz a **versão do catálogo** com que deve ser processada: a Integração pede a mais recente à API quando aceita a requisição ou o arquivo.
 - Eventos de domínio: **JSON** com tipo e versão no próprio evento.
 - Entradas externas: REST e arquivo posicional. Webhook fica para depois.
 
 **Saída para os enablers (chamados pelo Spring Batch, conforme a etapa do fluxo)**
-- Os enablers representam sistemas externos: o canal é **REST ou arquivo**, tanto em Solicitar quanto em Pagar.
+- Os enablers representam sistemas externos: o canal é **REST ou arquivo**, tanto em `funding-request` quanto em `disbursement`.
 
 **Fonte da verdade**
 - Tudo que decide algo no processamento fica no **Event Store** (PostgreSQL). O MongoDB é derivado, e o Kafka é só transporte. O Kafka nunca é a origem de um fato.
