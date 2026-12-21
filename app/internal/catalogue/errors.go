@@ -4,7 +4,6 @@ import "errors"
 
 // Domain errors. Callers compare with errors.Is; the detailed message
 // comes from the fmt.Errorf with %w that wraps each one.
-
 var (
 	ErrInvalidCode       = errors.New("invalid code")
 	ErrDuplicateCode     = errors.New("code already exists among siblings")
