@@ -2,23 +2,23 @@ package catalogue
 
 import "errors"
 
-// Erros de domínio. Quem chama compara com erros.IS; a mensagem
-//detalhada vem do fmt.Errorf com %w que embrulha cada um.
+// Domain errors. Callers compare with errors.Is; the detailed message
+// comes from the fmt.Errorf with %w that wraps each one.
 
 var (
-	ErrCodigoInvalido       = errors.New("código inválido")
-	ErrCodigoDuplicado      = errors.New("código já existe entre os irmãos")
-	ErrNoNaoEncontrado      = errors.New("nó não encontrado")
-	ErrNivelErrado          = errors.New("nível errado")
-	ErrSomenteAbaixoDoFundo = errors.New("operação só vale abaixo do fundo")
-	ErrSemDefinicao         = errors.New("o nó não tem definição própria")
-	ErrRefFluxoInvalida     = errors.New("refenrência de fluxo inválida")
-	ErrFluxoInexistente     = errors.New("fluxo não cadastrado")
-	ErrFluxoDuplicado       = errors.New("fluxo já cadastrado")
-	ErrFluxoSemEtapadas     = errors.New("fluxp sem etapas")
-	ErrEtapaDesconhecida    = errors.New("etapa não existe no registro")
-	ErrImplDesconhecida     = errors.New("implementação não existe para a etapa")
-	ErrEtapaRepetida        = errors.New("etapa repetida no fluxo")
-	ErrLayoutInvalido       = errors.New("layout de carga desconhecido")
-	ErrSemConfiguracao      = errors.New("nenhum ancestral define a configuração")
+	ErrInvalidCode       = errors.New("invalid code")
+	ErrDuplicateCode     = errors.New("code already exists among siblings")
+	ErrNodeNotFound      = errors.New("node not found")
+	ErrWrongLevel        = errors.New("wrong level")
+	ErrOnlyBelowFund     = errors.New("operation only valid below the fund")
+	ErrNoDefinition      = errors.New("node has no definition of its own")
+	ErrInvalidFlowRef    = errors.New("invalid flow reference")
+	ErrFlowNotFound      = errors.New("flow not registered")
+	ErrFlowAlreadyExists = errors.New("flow already registered")
+	ErrFlowWithoutSteps  = errors.New("flow without steps")
+	ErrUnknownStep       = errors.New("step does not exist in the registry")
+	ErrUnknownImpl       = errors.New("implementation does not exist for the step")
+	ErrRepeatedStep      = errors.New("step repeated in the flow")
+	ErrInvalidLayout     = errors.New("unknown load layout")
+	ErrNoConfiguration   = errors.New("no ancestor defines the configuration")
 )

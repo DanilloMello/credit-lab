@@ -18,6 +18,6 @@ func health(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	log.Println("api ouvindo em :8080")
+	log.Println("api listening port :8080")
 	log.Fatal(http.ListenAndServe(":8080", newMux()))
 }

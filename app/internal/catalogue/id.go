@@ -5,59 +5,63 @@ import (
 	"strings"
 )
 
-type Nivel int
+type Level int
 
 const (
-	Fundo Nivel = iota + 1
-	Programa
-	Produto
-	Modalidade
+	Fund Level = iota + 1
+	Program
+	Product
+	Modality
 )
 
-func (n Nivel) String() string {
-	switch n {
-	case Fundo:
-		return "fundo"
-	case Programa:
-		return "programa"
-	case Produto:
-		return "produto"
-	case Modalidade:
-		return "modalidade"
+func (l Level) String() string {
+	switch l {
+	case Fund:
+		return "fund"
+	case Program:
+		return "program"
+	case Product:
+		return "product"
+	case Modality:
+		return "modality"
 	}
-	return fmt.Sprintf("Nível(%d)", n)
+	return fmt.Sprintf("Level(%d)", l)
 }
 
-//	ID é o caminho completo de um nó, com os códigos separados por hífen:
-//	F1, F1-P1, F1-P1-PR1, F1-P1-PR1-M1. Como o caminho inclui o pai,
-//
-// o mesmo código em pais diferentes dá ID's diferentes
+// ID is the full path of a node, with the codes separated by a hyphen:
+// F1, F1-P1, F1-P1-PR1, F1-P1-PR1-M1. Because the path includes the parent,
+// the same code under different parents gives different IDs.
 type ID string
 
-const separador = "-"
+const separator = "-"
 
-// Nivel conta os segmentos do caminho
-func (id ID) Nivel() Nivel {
-	return Nivel(strings.Count(string(id), separador) + 1)
+// Level counts the segments of the path.
+func (id ID) Level() Level {
+	return Level(strings.Count(string(id), separator) + 1)
 }
 
-// Pai devolve o caminho sem o último segmento. Um fundo não tem pai.
-func (id ID) Pai() (ID, bool) {
-	i := strings.LastIndex(string(id), separador)
+// Parent returns the path without the last segment. A fund has no parent.
+func (id ID) Parent() (ID, bool) {
+	i := strings.LastIndex(string(id), separator)
 	if i < 0 {
 		return "", false
 	}
 	return id[:i], true
 }
 
-// Filho monta o ID de um filho a partir do código local dele.
-func (id ID) Filho(codigo string) ID {
-	return id + separador + ID(codigo)
+// Child builds the ID of a child from its local code.
+func (id ID) Child(code string) ID {
+	return id + separator + ID(code)
 }
 
-func validarCodigo(codigo string) error {
-	if codigo == "" || strings.Contains(codigo, separador) {
-		return fmt.Errorf("%w: %q", ErrCodigoInvalido, codigo)
+// Code is the last segment: the local code of the node among its siblings.
+func (id ID) Code() string {
+	return string(id[strings.LastIndex(string(id), separator)+1:])
+}
+
+func validateCode(code string) error {
+	if code == "" || strings.Contains(code, separator) {
+		return fmt.Errorf("%w: %q", ErrInvalidCode, code)
 	}
 	return nil
 }
