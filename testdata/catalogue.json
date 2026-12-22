@@ -1,15 +1,15 @@
 {
- "source": "docs/catalogo-de-teste.md (translated to the ADR vocabulary: default, file, direct-payment, request, pay, recover)",
+ "source": "docs/catalogo-de-teste.md (translated to the ADR vocabulary: default, file, direct-payment, funding-request, disbursement, booking)",
  "registry": {
-  "request": [
+  "funding-request": [
    "rest",
    "file"
   ],
-  "pay": [
+  "disbursement": [
    "rest",
    "file"
   ],
-  "recover": [
+  "booking": [
    "installments/v1",
    "installments/v2",
    "single-installment"
@@ -27,15 +27,15 @@
    "version": 1,
    "steps": [
     {
-     "step": "request",
+     "step": "funding-request",
      "impl": "rest"
     },
     {
-     "step": "pay",
+     "step": "disbursement",
      "impl": "rest"
     },
     {
-     "step": "recover",
+     "step": "booking",
      "impl": "installments/v1"
     }
    ]
@@ -45,15 +45,15 @@
    "version": 2,
    "steps": [
     {
-     "step": "request",
+     "step": "funding-request",
      "impl": "rest"
     },
     {
-     "step": "pay",
+     "step": "disbursement",
      "impl": "rest"
     },
     {
-     "step": "recover",
+     "step": "booking",
      "impl": "installments/v2"
     }
    ]
@@ -63,15 +63,15 @@
    "version": 1,
    "steps": [
     {
-     "step": "request",
+     "step": "funding-request",
      "impl": "file"
     },
     {
-     "step": "pay",
+     "step": "disbursement",
      "impl": "file"
     },
     {
-     "step": "recover",
+     "step": "booking",
      "impl": "single-installment"
     }
    ]
@@ -81,7 +81,7 @@
    "version": 1,
    "steps": [
     {
-     "step": "request",
+     "step": "funding-request",
      "impl": "rest"
     },
     {
@@ -89,7 +89,7 @@
      "impl": "analysis/v1"
     },
     {
-     "step": "pay",
+     "step": "disbursement",
      "impl": "file"
     },
     {
@@ -97,7 +97,7 @@
      "impl": "rest"
     },
     {
-     "step": "recover",
+     "step": "booking",
      "impl": "single-installment"
     }
    ]
@@ -107,11 +107,11 @@
    "version": 1,
    "steps": [
     {
-     "step": "request",
+     "step": "funding-request",
      "impl": "file"
     },
     {
-     "step": "pay",
+     "step": "disbursement",
      "impl": "rest"
     }
    ]

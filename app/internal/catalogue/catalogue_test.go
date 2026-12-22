@@ -174,7 +174,7 @@ func TestRemoveFlowReturnsSubtreeToTheFund(t *testing.T) {
 
 func TestNewFlowVersionAffectsNobody(t *testing.T) {
 	cat, lib, fx := loadCatalogue(t)
-	v3 := Flow{Ref: FlowRef{"default", 3}, Steps: []Step{{"request", "rest"}}}
+	v3 := Flow{Ref: FlowRef{"default", 3}, Steps: []Step{{"funding-request", "rest"}}}
 	if err := lib.Register(v3); err != nil {
 		t.Fatal(err)
 	}

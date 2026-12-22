@@ -206,7 +206,7 @@ Este é o coração do projeto.
 - **A regra de herança existe uma vez só, em Go.** A API resolve a configuração efetiva de cada modalidade e a serve como um snapshot versionado; o motor em Kotlin o busca por REST, pela versão, e o guarda em cache ([ADR 008](docs/adr/pt-br/008-go-nas-bordas-jvm-no-lote.md)).
 - O fluxo é **fixado no início** do fluxo do contrato. Se o nó mudar depois, quem já começou não muda.
 - A **elegibilidade** é decidida antes de o fluxo começar, por uma política versionada, cadastrada como dado e herdada como o fluxo. Aprovações e rejeições são gravadas, com os fatos avaliados ([ADR 007](docs/adr/pt-br/007-mapa-de-dominio-de-credito.md)).
-- O código ainda usa os nomes antigos das etapas (`request`, `pay`, `recover`) na fixture de teste; a troca está no backlog. As animações também mostram os nomes antigos.
+- As animações ainda mostram os nomes antigos das etapas (`request`, `pay`, `recover`).
 
 <p align="center">
   <img src="docs/assets/heranca-e-execucao.svg" alt="Animação: a modalidade M1 herda antifraude/v1 do produto e falha na antifraude com cd_retorno 01000; a M2 define padrao/v1 e é liquidada com 000" width="100%">
@@ -351,7 +351,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 |---|:---:|---|---|
 | **0 · Estrutura e higiene** | ✅ concluída | Serviços Go, motor em Kotlin, kind, AWS Emulator, Terraform, `up`/`down`, harness do agente, CI, segredos fora do Git | Infra local reproduzível; repositório público confiável |
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
-| **2 · Mapa de domínio e catálogo** | 🟡 6/11 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
+| **2 · Mapa de domínio e catálogo** | 🟡 7/11 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
 | **3 · Núcleo de crédito** | 🟡 1/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
 | **4 · Event Store e primeira fatia** | ⬜ | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
