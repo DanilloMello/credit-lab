@@ -206,7 +206,7 @@ This is the heart of the project.
 - **The inheritance rule exists once, in Go.** The API resolves the effective configuration of every modality and serves it as a versioned snapshot; the Kotlin engine fetches it over REST, by version, and caches it ([ADR 008](docs/adr/008-go-at-the-edges-jvm-for-the-engine.md)).
 - The flow is **pinned when** the contract's flow starts. If the node changes later, contracts already started do not.
 - **Eligibility** is decided before the flow starts, by a versioned policy registered as data and inherited like the flow. Approvals and rejections are both recorded, with the facts evaluated ([ADR 007](docs/adr/007-credit-domain-map.md)).
-- The code still uses the earlier step names (`request`, `pay`, `recover`) in the test fixture; renaming them is in the backlog. The animations also show the earlier names.
+- The animations still show the earlier step names (`request`, `pay`, `recover`).
 
 <p align="center">
   <img src="docs/assets/heranca-e-execucao.svg" alt="Animation: modality M1 inherits antifraude/v1 from its product and fails at antifraud with return code 01000; M2 defines padrao/v1 and settles with 000" width="100%">
@@ -351,7 +351,7 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 |---|:---:|---|---|
 | **0 · Structure and hygiene** | ✅ done | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
-| **2 · Domain map and catalogue** | 🟡 6/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
+| **2 · Domain map and catalogue** | 🟡 7/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
 | **3 · Credit core** | 🟡 1/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
 | **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
