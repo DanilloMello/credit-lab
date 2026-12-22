@@ -95,6 +95,9 @@ Goal: a 1–2 GB payment return file is processed in chunks, bad lines are quara
 - [ ] `agent` K8s: JVM within the container limit, graceful shutdown
 - [ ] `manual` Kill the engine pod mid-load and measure the resume (time, rows reprocessed)
 - [ ] `doc` Record the numbers: rows per second, memory, resume time
+- [ ] `agent` Live system view, simulated: the component map animates one contract flow, with the timeline, the stored events and a text for each step (after the items above; draft in the project files, `live-view/index.html`)
+- [ ] `adr` Live view progress: every component on the path publishes to the Redis Stream with the same request id (ADR 004 has only the engine publishing)
+- [ ] `agent` Live system view on real events: Redis Stream → BFF → SSE replaces the simulation (the Kafka, Debezium and Projection hops join in phase 6)
 - [ ] `post` Milestone with video: 2 GB of payment returns, live progress over SSE, real numbers (PT + EN)
 - [ ] `post` 2 million lines, 10 thousand invalid: quarantine instead of rejecting the file
 - [ ] `post` I killed the pod halfway: how Spring Batch resumes without processing twice
