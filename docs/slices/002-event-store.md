@@ -54,7 +54,7 @@ A new stream has version 0; its first event is version 1.
 
 ## Done when
 - [ ] The 9 cases above pass in `scripts/check.sh kt`
-- [ ] Every `ContractEvent` type survives JSON and back, and `replay` gives the same state
+- [x] Every `ContractEvent` type survives JSON and back, and `replay` gives the same state
 - [ ] After the full `infra/scripts/up.sh`, `\d events` on kind shows the table and the unique constraint, and the data survives deleting the pod
 - [ ] `scripts/check.sh all` passes
 - [ ] `domain-reviewer` and `code-reviewer` run
@@ -64,7 +64,7 @@ A new stream has version 0; its first event is version 1.
 Written by the `explain` skill at the end of the slice, answered by Danillo.
 
 ## Handoff
-- Agent part done except the `ContractEvent` JSON mapping, which needs the phase 3 core on `master`.
+- Agent part done, `ContractEvent` JSON mapping included.
 - Manual part: `PostgresEventStore.kt` and its test, typed from the phase 4 guide (8 tests cover the 9 cases).
 - `scripts/check.sh kt` now needs Docker running (Testcontainers).
 - The `10-platform` module was applied on a throwaway kind cluster, without the emulator; the full `up.sh` still has to run on Danillo's machine.
