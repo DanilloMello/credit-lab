@@ -4,6 +4,8 @@ The step-by-step plan for Credit Lab, one phase at a time. Tick items as they ar
 
 **Tags:** `manual` = Danillo writes it by hand (tests first) · `agent` = Claude Code writes it, Danillo reviews and can explain it · `doc` = documentation · `adr` = decision record (English + `pt-br/`) · `post` = LinkedIn post (published in Portuguese; milestone posts also in English).
 
+**Post focus:** building solutions for banking systems: why a design exists and which problem it solves, not language or tool details. The "Credit inside" series stopped after #1.
+
 **Rule of thumb:** if an interviewer could ask you to explain it on a whiteboard, it is `manual`. Ideas parked for later are in [`backlog-futuro.md`](backlog-futuro.md).
 
 ---
@@ -42,10 +44,8 @@ Goal: the project speaks the language of credit, and catalogue inheritance passe
 - [x] `agent` Export the 30-node expected results as a JSON fixture shared by Go and Kotlin tests (`testdata/catalogue.json`)
 - [x] `manual` Make the Go tests read the fixture and pass for all 30 nodes
 - [x] `agent` Step names of ADR 007 in `testdata/catalogue.json` and in `TestNewFlowVersionAffectsNobody` (`"request"` → `"funding-request"`), in the same commit
-- [ ] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
-- [ ] `post` go.mod: one module or several (drafted; only after the README stops mentioning `go.work`)
-- [ ] `post` Inherited configuration: a new product with no new code (ADR 002, with the existing animation)
-- [ ] `post` Credit inside #2: why credit rules are parameterized by hierarchy
+- [x] `post` Go at the edges, JVM in the batch: why two languages (ADR 008)
+- [ ] `post` Why a catalogue with inheritance: a new banking product with no new code (ADR 002, with the existing animation)
 
 ## Phase 3 · Credit core (Kotlin, no infrastructure)
 
@@ -58,8 +58,8 @@ Goal: the credit rules exist as pure functions with tests, before any database.
 - [ ] `manual` Versioned eligibility policy, received with its limits already resolved by the API, evaluated on recorded facts, with every rejection reason
 - [ ] `manual` Contract state as a fold of events; sealed classes for results
 - [ ] `agent` Run `domain-reviewer` on the module and record the answers in the slice
-- [ ] `post` Price vs SAC in a few lines of Kotlin: credit as a pure function
-- [ ] `post` Credit inside #3: late fee, default interest and delinquency buckets, what changes on day 31
+- [ ] `post` SAC vs Price as pure functions: the same loan, two repayment schedules
+- [ ] `post` Why functional programming for credit rules: same input, same result, easy to test and to audit
 
 ## Phase 4 · Event Store and first vertical slice
 
@@ -78,6 +78,7 @@ Goal: a contract goes from API to engine to Event Store end to end. The project 
 - [ ] `manual` Concurrency scenario: two writers on the same contract, the loser rereads and retries
 - [ ] `agent` k6 load test that counts version conflicts and proves no double effect
 - [ ] `doc` README: phase status, how to run the slice
+- [ ] `post` Why Event Sourcing in a banking system: the history of a contract is the data
 - [ ] `post` Milestone: the first end-to-end slice — "a contract's state is the sum of its events" (PT + EN)
 - [ ] `post` Two processes, the same installment, at the same time: optimistic concurrency in practice
 
@@ -100,8 +101,7 @@ Goal: a 1–2 GB payment return file is processed in chunks, bad lines are quara
 - [ ] `agent` Live system view on real events: Redis Stream → BFF → SSE replaces the simulation (the Kafka, Debezium and Projection hops join in phase 6)
 - [ ] `post` Milestone with video: 2 GB of payment returns, live progress over SSE, real numbers (PT + EN)
 - [ ] `post` 2 million lines, 10 thousand invalid: quarantine instead of rejecting the file
-- [ ] `post` I killed the pod halfway: how Spring Batch resumes without processing twice
-- [ ] `post` Credit inside #4: the return file, the daily routine every bank runs
+- [ ] `post` I killed the process halfway: how the batch resumes without processing a payment twice
 
 ## Phase 6 · Publishing and reading (CDC)
 
@@ -121,7 +121,7 @@ Goal: change the eligibility policy and see its effect on past contracts, with n
 - [ ] `manual` Replay: read events, apply eligibility v2 with pure functions, compare with v1
 - [ ] `agent` Comparison report and dashboard table (who enters, who leaves, by reason)
 - [ ] `post` Milestone: I changed the policy and reprocessed the past (PT + EN)
-- [ ] `post` Why credit auditing calls for Event Sourcing (series wrap-up, PT + EN)
+- [ ] `post` Series wrap-up: what Event Sourcing gave credit auditing (PT + EN)
 
 ## Phase 8 · Observability
 
