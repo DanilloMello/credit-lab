@@ -52,11 +52,11 @@ Goal: the project speaks the language of credit, and catalogue inheritance passe
 Goal: the credit rules exist as pure functions with tests, before any database.
 
 - [x] `agent` Create the `domain` module/package in `app/batch` with no Spring dependency, and wire it into CI
-- [ ] `manual` Money type and rounding rules (no floating point)
-- [ ] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
-- [ ] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)
-- [ ] `manual` Versioned eligibility policy, received with its limits already resolved by the API, evaluated on recorded facts, with every rejection reason
-- [ ] `manual` Contract state as a fold of events; sealed classes for results
+- [x] `manual` Money type and rounding rules (no floating point)
+- [x] `manual` Repayment schedule: Price (annuity) and SAC (constant amortization), pro rata interest
+- [x] `manual` Installment payment: balance evolution, late fee and default interest, delinquency buckets (1–30, 31–60, 61–90, 90+)
+- [x] `manual` Versioned eligibility policy, received with its limits already resolved by the API, evaluated on recorded facts, with every rejection reason
+- [x] `manual` Contract state as a fold of events; sealed classes for results
 - [ ] `agent` Run `domain-reviewer` on the module and record the answers in the slice
 - [ ] `post` SAC vs Price as pure functions: the same loan, two repayment schedules
 - [ ] `post` Why functional programming for credit rules: same input, same result, easy to test and to audit

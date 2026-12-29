@@ -35,14 +35,24 @@ The credit rules run as pure Kotlin functions with tests, before any database: P
 
 ## Done when
 - [x] `app/batch/core` builds with no Spring on its classpath (a Spring import fails to compile)
-- [ ] The 33 core tests pass: Price 10,000 at 1% for 12 months is 888.49 with a last installment of 888.47; SAC 12,000 is 1,120.00 down to 1,010.00
+- [x] The 33 core tests pass: Price 10,000 at 1% for 12 months is 888.49 with a last installment of 888.47; SAC 12,000 is 1,120.00 down to 1,010.00
 - [ ] `scripts/check.sh all` passes
 - [ ] `domain-reviewer` answers recorded below
 - [x] README (EN and PT) updated
+
+## Domain review (open)
+Findings of `domain-reviewer`, still to be answered and fixed by hand. 1 and 2 were reproduced with a throwaway test.
+
+1. `Schedule.kt`: Price, 10,000.00 at 1% for 360 months with a 46-day first period amortizes -49.93 in the first installment, so the balance rises to 10,049.93.
+2. `Schedule.kt`: SAC, 6.30 for 420 months rounds the constant principal up, the balance goes negative (-2.08) and so does the last installment.
+3. `Rate.kt`: does dividing the pro rata rate by 30 before multiplying by the amount break "rounds once"? (27,015.00, 1 day late.)
+4. `Contract.kt`: `evolve` does not check that the event belongs to the same contract.
+5. `Contract.kt`: where does the expected version of ADR 006 come from after `replay`? Decide before phase 4.
+6. `Contract.kt`: which late policy applies to a contract already sold, and can an auditor tell it from `InstallmentPaid`?
 
 ## Interview questions
 Written by the `explain` skill at the end of the slice, answered by Danillo.
 
 ## Handoff
-- The `core` module exists and is empty; the domain code is in the phase 3 guide, to be typed by hand.
-- Local Java here is 21; the toolchain asks for 25, CI has it.
+- The domain code and its 33 tests are written (typed by hand by Danillo) and pass on Java 21 locally; CI runs them on Java 25.
+- Next: answer the domain review above (1 and 2 are bugs), then the interview questions, and close the slice.
