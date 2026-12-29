@@ -47,7 +47,7 @@ Credit Lab is a **credit contract servicing engine** built for study and as a po
 
 The external systems (the *enablers*) are **simulated**: they wait a while and answer success or failure according to a code (`return_code`) the user picks. That makes it possible to set up any scenario, failures included, and watch how the architecture behaves.
 
-> **What runs today:** the local infrastructure, the services answering health checks, and the catalogue inheritance as tested Go code. The credit rules are being written now, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
+> **What runs today:** the local infrastructure, the services answering health checks, the catalogue inheritance as tested Go code, and the credit rules as tested Kotlin code. The engine does not call those rules yet, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
 
 ---
 
@@ -248,13 +248,13 @@ stateDiagram-v2
 
 ## Where the project stands
 
-The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is in progress: its module exists and the rules are being written. No event is stored yet; the Event Store arrives in phase 4. Status per phase is in the [roadmap](#roadmap).
+The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is written and tested in Kotlin; nothing calls it yet. No event is stored yet; the Event Store arrives in phase 4. Status per phase is in the [roadmap](#roadmap).
 
 ### What exists
 
 - **4 Go services** (`api`, `bff`, `integration`, `projection`) in a single Go module (`go.mod` at the root), with `GET /health` on `net/http`, table-driven tests and *distroless* images.
 - **Catalogue domain in Go** (`app/internal/catalogue`): the four levels, versioned and immutable flows, and the effective configuration of each node with the origin of each value, tested against the 30-node fixture.
-- **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`. The credit core is a separate Gradle module, `core`, with no Spring on its classpath, still without rules.
+- **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`. The credit core is a separate Gradle module, `core`, with no Spring on its classpath. It holds money and rates, Price and SAC schedules, late charges and delinquency buckets, versioned eligibility and the contract as a fold of its events, with 33 tests.
 - **Local Kubernetes with kind**, with the services exposed through NodePorts mapped to host ports 18080 to 18084.
 - **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
 - **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
@@ -352,7 +352,7 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 | **0 · Structure and hygiene** | ✅ done | Go services, Kotlin engine, kind, AWS Emulator, Terraform, `up`/`down`, agent harness, CI, secrets out of Git | Reproducible local infra; an honest public repository |
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
 | **2 · Domain map and catalogue** | 🟡 7/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
-| **3 · Credit core** | 🟡 1/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
+| **3 · Credit core** | 🟡 6/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
 | **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
 | **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
