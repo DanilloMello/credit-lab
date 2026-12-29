@@ -47,7 +47,7 @@ Credit Lab é um **motor de administração de contratos de crédito** construí
 
 Os sistemas externos (os *enablers*) são **simulados**: esperam um tempo e respondem sucesso ou falha conforme um código (`cd_retorno`) que o próprio usuário escolhe. Assim dá para montar qualquer cenário, inclusive os de falha, e observar como a arquitetura se comporta.
 
-> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check e a herança do catálogo como código Go testado. As regras de crédito estão sendo escritas agora, o Postgres roda no cluster com a tabela de eventos, mas nenhum serviço grava nela ainda, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
+> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check, a herança do catálogo como código Go testado e as regras de crédito como código Kotlin testado. O motor ainda não chama essas regras, o Postgres roda no cluster com a tabela de eventos, mas nenhum serviço grava nela ainda, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
 
 ---
 
@@ -248,13 +248,13 @@ O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é
 
 ## Onde o projeto está
 
-A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está em andamento: o módulo existe e as regras estão sendo escritas. O **Event Store** já tem o banco e a tabela de eventos; o código que grava e lê está sendo escrito, então nenhum evento é gravado ainda. O status de cada fase está no [roteiro](#roteiro).
+A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está escrito e testado em Kotlin; nada o chama ainda. O **Event Store** já tem o banco e a tabela de eventos; o código que grava e lê está sendo escrito, então nenhum evento é gravado ainda. O status de cada fase está no [roteiro](#roteiro).
 
 ### O que já existe
 
 - **4 serviços Go** (`api`, `bff`, `integration`, `projection`) num único módulo Go (`go.mod` na raiz), com `GET /health` em `net/http`, testes de tabela e imagens *distroless*.
 - **Domínio do catálogo em Go** (`app/internal/catalogue`): os quatro níveis, os fluxos versionados e imutáveis, e a configuração efetiva de cada nó com a origem de cada valor, testados contra a fixture de 30 nós.
-- **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`. O núcleo de crédito é um módulo Gradle separado, `core`, sem Spring no classpath, ainda sem regras.
+- **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`. O núcleo de crédito é um módulo Gradle separado, `core`, sem Spring no classpath. Ele tem dinheiro e taxas, cronogramas Price e SAC, encargos de atraso e faixas de inadimplência, elegibilidade versionada e o contrato como fold dos seus eventos, com 33 testes.
 - **Kubernetes local com kind**, com os serviços expostos por NodePorts mapeadas para as portas 18080 a 18084 do host.
 - **Postgres 18** dentro do cluster (StatefulSet com volume próprio, replicação lógica ligada), com a tabela `events` criada por um Job do Flyway a partir de `db/migrations`. Os testes do motor rodam contra um Postgres real com as mesmas migrações, via Testcontainers.
 - **AWS Emulator** (o emulador oficial da AWS) dentro do cluster, com **bucket S3, fila SQS, DLQ e notificação S3 → SQS** criados por Terraform.
@@ -354,7 +354,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 | **0 · Estrutura e higiene** | ✅ concluída | Serviços Go, motor em Kotlin, kind, AWS Emulator, Terraform, `up`/`down`, harness do agente, CI, segredos fora do Git | Infra local reproduzível; repositório público confiável |
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
 | **2 · Mapa de domínio e catálogo** | 🟡 7/11 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
-| **3 · Núcleo de crédito** | 🟡 1/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
+| **3 · Núcleo de crédito** | 🟡 6/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
 | **4 · Event Store e primeira fatia** | 🟡 2/15 | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
 | **6 · Publicação e leitura** | ⬜ | Debezium, Kafka, Avro e Schema Registry, Projection e MongoDB. **K8s:** Strimzi por Helm | Outbox por CDC sem escrita dupla; CQRS eventual |
