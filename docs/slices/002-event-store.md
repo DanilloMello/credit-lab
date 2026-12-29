@@ -24,7 +24,7 @@ A contract's events are written to Postgres and read back in order, and two writ
 - `PostgresEventStoreTest.kt`: the cases below.
 
 **Agent:**
-- `db/migrations/V1__events.sql`: the `events` table, one set of migrations for both writers.
+- `db/migrations/V001__events.sql`: the `events` table, one set of migrations for both writers.
 - Postgres in `10-platform`: StatefulSet with PVC, ConfigMap, Secret (generated, never committed), probes; migrations as a Job; `up.sh` waits for it.
 - `EventStore.kt`: the types and the interface the manual code implements (`NewEvent`, `StoredEvent`, `AppendResult`).
 - Test base class: Postgres in Testcontainers, with the same migration applied.

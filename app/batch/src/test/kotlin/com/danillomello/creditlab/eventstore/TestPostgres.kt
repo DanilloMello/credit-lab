@@ -7,7 +7,8 @@ import java.nio.file.Path
 import javax.sql.DataSource
 
 /**
- * One real Postgres for the whole test run, with the migrations of `db/migrations` applied by the image at start.
+ * One real Postgres for the whole test run, with the migrations of `db/migrations` applied by the image at start,
+ * in file name order: that is why their numbers have three digits.
  * It is never cleaned between tests: each test uses its own stream id.
  */
 object TestPostgres {
