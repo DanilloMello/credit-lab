@@ -25,10 +25,12 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-batch")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
+	implementation("org.postgresql:postgresql")
 	runtimeOnly("com.h2database:h2")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-batch-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -40,6 +42,10 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// The Event Store tests apply the same migrations as the cluster.
+	val migrations = rootDir.resolve("../../db/migrations")
+	inputs.dir(migrations)
+	systemProperty("migrations.dir", migrations.path)
 }
 
 tasks.named<Jar>("jar") {
