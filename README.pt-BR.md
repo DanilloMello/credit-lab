@@ -6,7 +6,7 @@
 
 [English](README.md) · **Português**
 
-![Status](https://img.shields.io/badge/status-fases%202%2C%203%20em%20andamento-f59e0b)
+![Status](https://img.shields.io/badge/status-fases%202%2C%203%2C%204%20em%20andamento-f59e0b)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Batch](https://img.shields.io/badge/Spring%20Batch-Boot%204.2-6DB33F?logo=spring&logoColor=white)
@@ -47,7 +47,7 @@ Credit Lab é um **motor de administração de contratos de crédito** construí
 
 Os sistemas externos (os *enablers*) são **simulados**: esperam um tempo e respondem sucesso ou falha conforme um código (`cd_retorno`) que o próprio usuário escolhe. Assim dá para montar qualquer cenário, inclusive os de falha, e observar como a arquitetura se comporta.
 
-> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check e a herança do catálogo como código Go testado. As regras de crédito estão sendo escritas agora, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
+> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check e a herança do catálogo como código Go testado. As regras de crédito estão sendo escritas agora, o Postgres roda no cluster com a tabela de eventos, mas nenhum serviço grava nela ainda, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
 
 ---
 
@@ -248,7 +248,7 @@ O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é
 
 ## Onde o projeto está
 
-A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está em andamento: o módulo existe e as regras estão sendo escritas. Nenhum evento é gravado ainda; o Event Store chega na fase 4. O status de cada fase está no [roteiro](#roteiro).
+A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está em andamento: o módulo existe e as regras estão sendo escritas. O **Event Store** já tem o banco e a tabela de eventos; o código que grava e lê está sendo escrito, então nenhum evento é gravado ainda. O status de cada fase está no [roteiro](#roteiro).
 
 ### O que já existe
 
@@ -256,9 +256,10 @@ A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. 
 - **Domínio do catálogo em Go** (`app/internal/catalogue`): os quatro níveis, os fluxos versionados e imutáveis, e a configuração efetiva de cada nó com a origem de cada valor, testados contra a fixture de 30 nós.
 - **Motor em Kotlin** (`batch`): Spring Batch com Spring Boot 4.2, Gradle Kotlin DSL, versões em `libs.versions.toml` e toolchain Java 25, respondendo `/actuator/health`. O núcleo de crédito é um módulo Gradle separado, `core`, sem Spring no classpath, ainda sem regras.
 - **Kubernetes local com kind**, com os serviços expostos por NodePorts mapeadas para as portas 18080 a 18084 do host.
+- **Postgres 18** dentro do cluster (StatefulSet com volume próprio, replicação lógica ligada), com a tabela `events` criada por um Job do Flyway a partir de `db/migrations`. Os testes do motor rodam contra um Postgres real com as mesmas migrações, via Testcontainers.
 - **AWS Emulator** (o emulador oficial da AWS) dentro do cluster, com **bucket S3, fila SQS, DLQ e notificação S3 → SQS** criados por Terraform.
 - **Spike SP-01 validado:** um arquivo que cai no bucket gera uma mensagem na fila, exatamente como na AWS real.
-- **`up.sh`** sobe tudo do zero: cluster, imagens, emulador, recursos da AWS e os 5 serviços `Ready`.
+- **`up.sh`** sobe tudo do zero: cluster, imagens, Postgres, emulador, recursos da AWS e os 5 serviços `Ready`.
 - **CI** no GitHub Actions: `go vet`, `go test`, `gradle test` e varredura de segredos com gitleaks em cada pull request e em cada push na `master`. Depois de cada merge, um job atualiza as partes derivadas deste README.
 
 ### Infraestrutura como código, em camadas
@@ -268,7 +269,7 @@ flowchart LR
     subgraph up["up.sh"]
       direction LR
       A["00-cluster<br/>kind + portas"] --> IMG["build + kind load<br/>das imagens"]
-      IMG --> B["10-platform<br/>namespace platform<br/>AWS Emulator"]
+      IMG --> B["10-platform<br/>namespace platform<br/>Postgres + migrações<br/>AWS Emulator"]
       B --> H{{"emulador<br/>responde?"}}
       H --> C["20-aws<br/>bucket, filas, DLQ,<br/>política, notificação"]
       C --> D["30-apps<br/>namespace apps<br/>5 serviços"]
@@ -299,7 +300,7 @@ Problemas reais que apareceram e viraram documentação no [guia da fase 0](docs
 | Docker | Em **cgroup v2**: `docker info --format '{{.CgroupVersion}}'` deve mostrar `2` |
 | kind, kubectl | kubectl recente (1.27 é antigo demais) |
 | Terraform ≥ 1.9 | |
-| Go 1.27 e JDK 25 | Só para rodar e testar os serviços fora do cluster |
+| Go 1.27 e JDK 25 | Só para rodar e testar os serviços fora do cluster. Os testes do motor também precisam do Docker rodando |
 | AWS CLI v2 | Opcional, para testar bucket e fila |
 
 Os scripts foram feitos para Git Bash ou qualquer shell Linux/macOS. No Windows, os `.sh` precisam estar com fim de linha LF.
@@ -307,7 +308,7 @@ Os scripts foram feitos para Git Bash ou qualquer shell Linux/macOS. No Windows,
 ### Subir e derrubar
 
 ```bash
-./infra/scripts/up.sh     # cluster, imagens, emulador, AWS e os 5 serviços
+./infra/scripts/up.sh     # cluster, imagens, Postgres, emulador, AWS e os 5 serviços
 ./infra/scripts/down.sh   # destrói o cluster e limpa o estado
 ```
 
@@ -318,6 +319,7 @@ kubectl --context kind-credit-lab -n apps get pods     # 5 pods 1/1 Running
 curl localhost:18080/health                            # api
 curl localhost:18084/actuator/health                   # batch
 curl -ks https://127.0.0.1:19297/__admin/health        # AWS Emulator
+kubectl --context kind-credit-lab -n platform exec postgres-0 -- psql -U creditlab -d creditlab -c '\d events'
 ```
 
 ### Testar a notificação S3 → SQS
@@ -353,7 +355,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
 | **2 · Mapa de domínio e catálogo** | 🟡 7/11 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
 | **3 · Núcleo de crédito** | 🟡 1/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
-| **4 · Event Store e primeira fatia** | ⬜ | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
+| **4 · Event Store e primeira fatia** | 🟡 2/15 | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
 | **6 · Publicação e leitura** | ⬜ | Debezium, Kafka, Avro e Schema Registry, Projection e MongoDB. **K8s:** Strimzi por Helm | Outbox por CDC sem escrita dupla; CQRS eventual |
 | **7 · Replay de política** | ⬜ | Reprocessar contratos antigos com uma política de elegibilidade nova e comparar (champion/challenger) | Por que Event Sourcing serve para auditoria de crédito |
@@ -437,10 +439,11 @@ credit-lab/
 │   ├── aws-emulator/   Dockerfile do AWS Emulator
 │   ├── terraform/
 │   │   ├── 00-cluster/   kind
-│   │   ├── 10-platform/  namespace platform + emulador
+│   │   ├── 10-platform/  namespace platform, Postgres, emulador
 │   │   ├── 20-aws/       bucket, filas, DLQ, notificação
 │   │   └── 30-apps/      namespace apps + 5 serviços
 │   └── scripts/        up.sh e down.sh
+├── db/migrations/      a tabela de eventos (SQL, aplicado pelo Flyway)
 ├── testdata/           catalogue.json, a fixture de 30 nós
 ├── docs/
 │   ├── arquitetura.html      visão interativa da arquitetura

@@ -5,5 +5,7 @@
 app/internal/catalogue/catalogue.go
 app/internal/catalogue/catalogue_test.go
 app/internal/catalogue/flow.go
+app/batch/src/*/PostgresEventStore.kt
+app/batch/src/*/PostgresEventStoreTest.kt
 */domain/*
 */dominio/*

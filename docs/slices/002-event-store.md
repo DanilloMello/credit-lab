@@ -1,6 +1,6 @@
 # Slice 002 · event-store
 
-**Status:** draft
+**Status:** in progress
 
 ## Goal
 A contract's events are written to Postgres and read back in order, and two writers can never both write the same version. `infra/scripts/up.sh` brings up Postgres on kind with the `events` table; `scripts/check.sh kt` proves append and read against a real Postgres.
@@ -41,10 +41,10 @@ A new stream has version 0; its first event is version 1.
 | 3 | Append with expected 0, then 1 more with expected 1 | versions 1, 2 | normal path |
 | 4 | Append with expected 1 when the stream is at 2 | `Conflict`, nothing written | somebody wrote first |
 | 5 | Append with expected 5 when the stream is at 2 | `Conflict`, nothing written | the unique constraint does not catch this: version 6 is free, and the stream would get a gap |
-| 6 | Append 3 events when only the second one collides | `Conflict`, none of the 3 written | a command is all or nothing |
+| 6 | Append 2 events when the second one is invalid (body without `type`) | the database error surfaces, neither is written | a command is all or nothing, and only a version clash is a `Conflict` |
 | 7 | Append to streams A and B, both with expected 0 | both accepted | versions are per stream |
 | 8 | Two threads, same stream, same expected version, released together | one `Appended`, one `Conflict`, one event in the stream | the case the slice exists for |
-| 9 | Append an empty list | your decision: reject it or do nothing | say which, and test it |
+| 9 | Append an empty list | `IllegalArgumentException` | a command with no events is a bug in the caller |
 
 **Risks**
 - After a unique violation Postgres aborts the transaction: roll back before using the connection again, and retry in a new transaction.
@@ -55,15 +55,16 @@ A new stream has version 0; its first event is version 1.
 ## Done when
 - [ ] The 9 cases above pass in `scripts/check.sh kt`
 - [ ] Every `ContractEvent` type survives JSON and back, and `replay` gives the same state
-- [ ] After `infra/scripts/up.sh`, `\d events` on kind shows the table and the unique constraint, and the data survives deleting the pod
+- [ ] After the full `infra/scripts/up.sh`, `\d events` on kind shows the table and the unique constraint, and the data survives deleting the pod
 - [ ] `scripts/check.sh all` passes
 - [ ] `domain-reviewer` and `code-reviewer` run
-- [ ] README (EN and PT) updated
+- [x] README (EN and PT) updated
 
 ## Interview questions
 Written by the `explain` skill at the end of the slice, answered by Danillo.
 
 ## Handoff
-- Draft waiting for Danillo's approval; nothing implemented.
-- From this slice on, `scripts/check.sh kt` needs Docker running (Testcontainers).
-- When approved, add the two manual files to `.claude/manual-paths`.
+- Agent part done except the `ContractEvent` JSON mapping, which needs the phase 3 core on `master`.
+- Manual part: `PostgresEventStore.kt` and its test, typed from the phase 4 guide (8 tests cover the 9 cases).
+- `scripts/check.sh kt` now needs Docker running (Testcontainers).
+- The `10-platform` module was applied on a throwaway kind cluster, without the emulator; the full `up.sh` still has to run on Danillo's machine.

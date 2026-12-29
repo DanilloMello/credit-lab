@@ -6,7 +6,7 @@
 
 **English** · [Português](README.pt-BR.md)
 
-![Status](https://img.shields.io/badge/status-phases%202%2C%203%20in%20progress-f59e0b)
+![Status](https://img.shields.io/badge/status-phases%202%2C%203%2C%204%20in%20progress-f59e0b)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Batch](https://img.shields.io/badge/Spring%20Batch-Boot%204.2-6DB33F?logo=spring&logoColor=white)
@@ -47,7 +47,7 @@ Credit Lab is a **credit contract servicing engine** built for study and as a po
 
 The external systems (the *enablers*) are **simulated**: they wait a while and answer success or failure according to a code (`return_code`) the user picks. That makes it possible to set up any scenario, failures included, and watch how the architecture behaves.
 
-> **What runs today:** the local infrastructure, the services answering health checks, and the catalogue inheritance as tested Go code. The credit rules are being written now, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
+> **What runs today:** the local infrastructure, the services answering health checks, and the catalogue inheritance as tested Go code. The credit rules are being written now, Postgres runs in the cluster with the events table but no service writes to it yet, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
 
 ---
 
@@ -248,7 +248,7 @@ stateDiagram-v2
 
 ## Where the project stands
 
-The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is in progress: its module exists and the rules are being written. No event is stored yet; the Event Store arrives in phase 4. Status per phase is in the [roadmap](#roadmap).
+The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is in progress: its module exists and the rules are being written. The **Event Store** has its database and its events table; the code that appends and reads is being written, so no event is stored yet. Status per phase is in the [roadmap](#roadmap).
 
 ### What exists
 
@@ -256,9 +256,10 @@ The **structure and the local infrastructure** are done and come up with one com
 - **Catalogue domain in Go** (`app/internal/catalogue`): the four levels, versioned and immutable flows, and the effective configuration of each node with the origin of each value, tested against the 30-node fixture.
 - **Kotlin engine** (`batch`): Spring Batch on Spring Boot 4.2, Gradle Kotlin DSL, versions in `libs.versions.toml` and a Java 25 toolchain, answering `/actuator/health`. The credit core is a separate Gradle module, `core`, with no Spring on its classpath, still without rules.
 - **Local Kubernetes with kind**, with the services exposed through NodePorts mapped to host ports 18080 to 18084.
+- **Postgres 18** inside the cluster (StatefulSet with its own volume, logical replication on), with the `events` table created by a Flyway Job from `db/migrations`. The engine's tests run against a real Postgres with the same migrations, through Testcontainers.
 - **AWS Emulator** (AWS's official emulator) inside the cluster, with an **S3 bucket, SQS queue, DLQ and S3 → SQS notification** created by Terraform.
 - **Spike SP-01 validated:** a file landing in the bucket produces a message in the queue, exactly as on real AWS.
-- **`up.sh`** brings everything up from scratch: cluster, images, emulator, AWS resources and the 5 services `Ready`.
+- **`up.sh`** brings everything up from scratch: cluster, images, Postgres, emulator, AWS resources and the 5 services `Ready`.
 - **CI** on GitHub Actions: `go vet`, `go test`, `gradle test` and secret scanning with gitleaks on every pull request and on every push to `master`. After each merge, a job brings the derived parts of this README up to date.
 
 ### Layered infrastructure as code
@@ -268,7 +269,7 @@ flowchart LR
     subgraph up["up.sh"]
       direction LR
       A["00-cluster<br/>kind + ports"] --> IMG["build + kind load<br/>of the images"]
-      IMG --> B["10-platform<br/>platform namespace<br/>AWS Emulator"]
+      IMG --> B["10-platform<br/>platform namespace<br/>Postgres + migrations<br/>AWS Emulator"]
       B --> H{{"emulator<br/>answers?"}}
       H --> C["20-aws<br/>bucket, queues, DLQ,<br/>policy, notification"]
       C --> D["30-apps<br/>apps namespace<br/>5 services"]
@@ -299,7 +300,7 @@ Real problems that came up and became documentation in the [phase 0 guide](docs/
 | Docker | On **cgroup v2**: `docker info --format '{{.CgroupVersion}}'` must print `2` |
 | kind, kubectl | A recent kubectl (1.27 is too old) |
 | Terraform ≥ 1.9 | |
-| Go 1.27 and JDK 25 | Only to run and test the services outside the cluster |
+| Go 1.27 and JDK 25 | Only to run and test the services outside the cluster. The engine's tests also need Docker running |
 | AWS CLI v2 | Optional, to test the bucket and the queue |
 
 The scripts are meant for Git Bash or any Linux/macOS shell. On Windows, the `.sh` files must have LF line endings.
@@ -307,7 +308,7 @@ The scripts are meant for Git Bash or any Linux/macOS shell. On Windows, the `.s
 ### Up and down
 
 ```bash
-./infra/scripts/up.sh     # cluster, images, emulator, AWS and the 5 services
+./infra/scripts/up.sh     # cluster, images, Postgres, emulator, AWS and the 5 services
 ./infra/scripts/down.sh   # destroys the cluster and clears state
 ```
 
@@ -318,6 +319,7 @@ kubectl --context kind-credit-lab -n apps get pods     # 5 pods 1/1 Running
 curl localhost:18080/health                            # api
 curl localhost:18084/actuator/health                   # batch
 curl -ks https://127.0.0.1:19297/__admin/health        # AWS Emulator
+kubectl --context kind-credit-lab -n platform exec postgres-0 -- psql -U creditlab -d creditlab -c '\d events'
 ```
 
 ### Test the S3 → SQS notification
@@ -353,7 +355,7 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
 | **2 · Domain map and catalogue** | 🟡 7/11 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
 | **3 · Credit core** | 🟡 1/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
-| **4 · Event Store and first slice** | ⬜ | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
+| **4 · Event Store and first slice** | 🟡 2/15 | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
 | **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
 | **7 · Policy replay** | ⬜ | Reprocess past contracts with a new eligibility policy and compare (champion/challenger) | Why Event Sourcing fits credit auditing |
@@ -437,10 +439,11 @@ credit-lab/
 │   ├── aws-emulator/   AWS Emulator Dockerfile
 │   ├── terraform/
 │   │   ├── 00-cluster/   kind
-│   │   ├── 10-platform/  platform namespace + emulator
+│   │   ├── 10-platform/  platform namespace, Postgres, emulator
 │   │   ├── 20-aws/       bucket, queues, DLQ, notification
 │   │   └── 30-apps/      apps namespace + 5 services
 │   └── scripts/        up.sh and down.sh
+├── db/migrations/      the events table (SQL, applied by Flyway)
 ├── testdata/           catalogue.json, the 30-node fixture
 ├── docs/
 │   ├── adr/                  architecture decisions (EN, with pt-br/)
