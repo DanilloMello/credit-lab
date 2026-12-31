@@ -1,0 +1,8 @@
+{
+  "type": "InstallmentPaid",
+  "schemaVersion": 1,
+  "contractId": "c-1",
+  "number": 1,
+  "paidOn": "2027-02-20",
+  "paid": {"installmentCents": 10201, "lateFeeCents": 204, "defaultInterestCents": 17, "daysLate": 5}
+}

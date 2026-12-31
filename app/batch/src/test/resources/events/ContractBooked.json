@@ -1,0 +1,8 @@
+{
+  "type": "ContractBooked",
+  "schemaVersion": 1,
+  "contractId": "c-1",
+  "installments": [
+    {"number": 1, "dueOn": "2027-02-15", "principalCents": 9901, "interestCents": 300, "balanceAfterCents": 20099}
+  ]
+}

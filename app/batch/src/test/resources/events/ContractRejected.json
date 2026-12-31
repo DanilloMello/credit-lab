@@ -1,0 +1,10 @@
+{
+  "type": "ContractRejected",
+  "schemaVersion": 1,
+  "contractId": "c-1",
+  "terms": {"principalCents": 30000, "monthlyRate": "0.01", "term": 3, "amortization": "PRICE", "disbursedOn": "2027-01-15", "firstDueOn": "2027-02-15"},
+  "facts": {"age": 30, "monthlyIncomeCents": 300000, "score": 700, "principalCents": 30000, "installmentCents": 10201},
+  "policy": {"name": "consumer", "version": 1},
+  "catalogueVersion": 42,
+  "reasons": ["INCOME_BELOW_MIN", "SCORE_BELOW_MIN"]
+}
