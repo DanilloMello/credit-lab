@@ -67,7 +67,7 @@ Goal: a contract goes from API to engine to Event Store end to end. The project 
 
 - [x] `agent` Postgres on kind: StatefulSet with PVC, ConfigMap and Secret, probes, migrations as a Job
 - [x] `agent` Events table and migrations (ADR 006)
-- [ ] `manual` Append with expected version (optimistic concurrency) and stream read
+- [x] `manual` Append with expected version (optimistic concurrency) and stream read
 - [ ] `manual` Eligibility policy as the third inheritable setting in the Go catalogue: policy library, `SetPolicy`, `Effective.Policy` (ADR 007)
 - [ ] `agent` Policies in the test catalogue and in `testdata/catalogue.json`
 - [ ] `agent` Catalogue commands in the API, serialized by an advisory lock (ADR 006), and the seed from the test catalogue

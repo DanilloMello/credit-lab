@@ -53,18 +53,27 @@ A new stream has version 0; its first event is version 1.
 - Order the read by `version`, not by `position` or time.
 
 ## Done when
-- [ ] The 9 cases above pass in `scripts/check.sh kt`
+- [x] The 9 cases above pass in `scripts/check.sh kt`
 - [x] Every `ContractEvent` type survives JSON and back, and `replay` gives the same state
 - [ ] After the full `infra/scripts/up.sh`, `\d events` on kind shows the table and the unique constraint, and the data survives deleting the pod
-- [ ] `scripts/check.sh all` passes
-- [ ] `domain-reviewer` and `code-reviewer` run
+- [x] `scripts/check.sh all` passes
+- [x] `domain-reviewer` and `code-reviewer` run
 - [x] README (EN and PT) updated
 
 ## Interview questions
-Written by the `explain` skill at the end of the slice, answered by Danillo.
+1. If the unique constraint already prevents duplicates, why check the version first?
+2. Why is a conflict a return value and not an exception?
+3. Why optimistic concurrency here, and not `SELECT ... FOR UPDATE`?
+4. Why a JSON mapping by hand instead of serializing the data classes?
+
+Open questions from `domain-reviewer`, for Danillo:
+- Does the two-writer test fail on every run if the constraint is not handled? A deterministic version would hold the second writer between the version check and the first commit.
+- `timestamptz` keeps microseconds and `Instant` nanoseconds: what comes back for `23:59:59.999999999`?
+- `jsonb` does not keep the original text: does the store promise the same text or the same JSON?
+- If `rollback()` also throws, which exception reaches the caller?
 
 ## Handoff
-- Agent part done, `ContractEvent` JSON mapping included.
-- Manual part: `PostgresEventStore.kt` and its test, typed from the phase 4 guide (8 tests cover the 9 cases).
-- `scripts/check.sh kt` now needs Docker running (Testcontainers).
-- The `10-platform` module was applied on a throwaway kind cluster, without the emulator; the full `up.sh` still has to run on Danillo's machine.
+- Code done and merged. Open: run the full `infra/scripts/up.sh` on Danillo's machine and check `\d events` there.
+- `scripts/check.sh kt` needs Docker running (Testcontainers).
+- The Event Store lives in `app/batch/src`, not in `core`: `core` has no database dependency.
+- Next slice: catalogue writes from the API, or connecting the engine to Postgres end to end.

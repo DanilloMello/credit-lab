@@ -47,7 +47,7 @@ Credit Lab é um **motor de administração de contratos de crédito** construí
 
 Os sistemas externos (os *enablers*) são **simulados**: esperam um tempo e respondem sucesso ou falha conforme um código (`cd_retorno`) que o próprio usuário escolhe. Assim dá para montar qualquer cenário, inclusive os de falha, e observar como a arquitetura se comporta.
 
-> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check, a herança do catálogo como código Go testado e as regras de crédito como código Kotlin testado. O motor ainda não chama essas regras, o Postgres roda no cluster com a tabela de eventos, mas nenhum serviço grava nela ainda, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
+> **O que roda hoje:** a infraestrutura local, os serviços respondendo ao health check, a herança do catálogo como código Go testado e as regras de crédito como código Kotlin testado. O motor ainda não chama essas regras, o Postgres roda no cluster com a tabela de eventos, mas nenhum serviço em execução grava nela ainda, e Kafka, Debezium, MongoDB e Redis ainda não estão no cluster. Este README descreve o desenho final; [Onde o projeto está](#onde-o-projeto-está) diz o que já existe.
 
 ---
 
@@ -248,7 +248,7 @@ O `cd_retorno` tem **uma posição por etapa** do fluxo: `0` é sucesso e `1` é
 
 ## Onde o projeto está
 
-A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está escrito e testado em Kotlin; nada o chama ainda. O **Event Store** já tem o banco e a tabela de eventos; o código que grava e lê está sendo escrito, então nenhum evento é gravado ainda. O status de cada fase está no [roteiro](#roteiro).
+A **estrutura e a infraestrutura local** estão prontas e sobem com um comando. A **herança do catálogo** está escrita e testada em Go, ainda sem rota na API. O **núcleo de crédito** está escrito e testado em Kotlin; nada o chama ainda. O **Event Store** já tem o banco e a tabela de eventos; o motor já sabe gravar e ler os eventos do contrato com concorrência otimista, mas nenhum job o chama ainda, então nenhum evento é gravado no cluster. O status de cada fase está no [roteiro](#roteiro).
 
 ### O que já existe
 
@@ -355,7 +355,7 @@ Do mais simples ao mais pesado, uma fatia por vez. Uma fatia de crédito roda de
 | **1 · Documentação** | ✅ concluída | Catálogo de teste, enablers simulados, ADRs 001 a 006, backlog | Modelar o domínio antes do código |
 | **2 · Mapa de domínio e catálogo** | 🟡 8/9 | ADR 007 (vocabulário de crédito), ADR 008 (Go nas bordas, JVM no lote), herança do catálogo em Go contra um fixture compartilhado | A herança calcula exatamente o que o catálogo de teste espera |
 | **3 · Núcleo de crédito** | 🟡 6/9 | Kotlin puro: cronogramas Price e SAC, pagamentos, multa e mora, faixas de atraso, elegibilidade versionada | Regras de crédito como funções puras, testadas sem infraestrutura |
-| **4 · Event Store e primeira fatia** | 🟡 2/15 | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
+| **4 · Event Store e primeira fatia** | 🟡 3/16 | Tabela de eventos, concorrência otimista, API → motor de ponta a ponta, teste de concorrência com k6. **K8s:** StatefulSet, PVC, probes, Job de seed | Event Sourcing; conflito de versão como erro esperado |
 | **5 · Carga em lote e dashboard ao vivo** | ⬜ | Arquivo de retorno de pagamentos de 1 a 2 GB, Spring Batch particionado e retomável, quarentena de linhas, Redis Stream → dashboard com SSE. **K8s:** limites da JVM, desligamento gracioso | Lote de alto volume; retomada sem processar duas vezes |
 | **6 · Publicação e leitura** | ⬜ | Debezium, Kafka, Avro e Schema Registry, Projection e MongoDB. **K8s:** Strimzi por Helm | Outbox por CDC sem escrita dupla; CQRS eventual |
 | **7 · Replay de política** | ⬜ | Reprocessar contratos antigos com uma política de elegibilidade nova e comparar (champion/challenger) | Por que Event Sourcing serve para auditoria de crédito |

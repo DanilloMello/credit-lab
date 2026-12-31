@@ -47,7 +47,7 @@ Credit Lab is a **credit contract servicing engine** built for study and as a po
 
 The external systems (the *enablers*) are **simulated**: they wait a while and answer success or failure according to a code (`return_code`) the user picks. That makes it possible to set up any scenario, failures included, and watch how the architecture behaves.
 
-> **What runs today:** the local infrastructure, the services answering health checks, the catalogue inheritance as tested Go code, and the credit rules as tested Kotlin code. The engine does not call those rules yet, Postgres runs in the cluster with the events table but no service writes to it yet, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
+> **What runs today:** the local infrastructure, the services answering health checks, the catalogue inheritance as tested Go code, and the credit rules as tested Kotlin code. The engine does not call those rules yet, Postgres runs in the cluster with the events table but no running service writes to it yet, and Kafka, Debezium, MongoDB and Redis are not in the cluster yet. This README describes the target design; [Where the project stands](#where-the-project-stands) says what exists.
 
 ---
 
@@ -248,7 +248,7 @@ stateDiagram-v2
 
 ## Where the project stands
 
-The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is written and tested in Kotlin; nothing calls it yet. The **Event Store** has its database and its events table; the code that appends and reads is being written, so no event is stored yet. Status per phase is in the [roadmap](#roadmap).
+The **structure and the local infrastructure** are done and come up with one command. The **catalogue inheritance** is written and tested in Go, not yet exposed by the API. The **credit core** is written and tested in Kotlin; nothing calls it yet. The **Event Store** has its database and its events table; the engine can append and read contract events with optimistic concurrency, but no job calls it yet, so no event is stored in the cluster. Status per phase is in the [roadmap](#roadmap).
 
 ### What exists
 
@@ -355,7 +355,7 @@ From the simplest to the heaviest, one slice at a time. A credit slice runs end 
 | **1 · Documentation** | ✅ done | Test catalogue, simulated enablers, ADRs 001 to 006, backlog | Model the domain before the code |
 | **2 · Domain map and catalogue** | 🟡 8/9 | ADR 007 (credit vocabulary), ADR 008 (Go at the edges, JVM for batch), catalogue inheritance in Go against a shared fixture | Inheritance computes exactly what the test catalogue expects |
 | **3 · Credit core** | 🟡 6/9 | Pure Kotlin: Price and SAC schedules, payments, late fee and default interest, delinquency buckets, versioned eligibility | Credit rules as pure functions, tested without infrastructure |
-| **4 · Event Store and first slice** | 🟡 2/15 | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
+| **4 · Event Store and first slice** | 🟡 3/16 | Events table, optimistic concurrency, API → engine end to end, k6 concurrency test. **K8s:** StatefulSet, PVC, probes, seed Job | Event Sourcing; version conflicts as an expected error |
 | **5 · Batch load and live dashboard** | ⬜ | 1–2 GB payment return file, partitioned and restartable Spring Batch, line quarantine, Redis Stream → SSE dashboard. **K8s:** JVM limits, graceful shutdown | High-volume batch; resume without double processing |
 | **6 · Publishing and reading** | ⬜ | Debezium, Kafka, Avro and Schema Registry, Projection and MongoDB. **K8s:** Strimzi through Helm | Outbox via CDC with no dual write; eventual CQRS |
 | **7 · Policy replay** | ⬜ | Reprocess past contracts with a new eligibility policy and compare (champion/challenger) | Why Event Sourcing fits credit auditing |
